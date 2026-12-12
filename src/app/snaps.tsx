@@ -23,6 +23,7 @@ import { FontFamily, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { addSnapToAlbum, listAlbums, listAlbumSnapIds, type Album } from '@/lib/albums';
 import { useSession } from '@/lib/auth-context';
+import { listMySnapCompanies, searchCompanies, type Company } from '@/lib/companies';
 import { locationFromExif } from '@/lib/photo-location';
 import {
     deleteSnap,
@@ -87,12 +88,12 @@ function avatarColor(name: string | null) {
   return AVATAR_COLORS[score % AVATAR_COLORS.length];
 }
 
-function sectionTitle(snap: Snap) {
-  const first = snap.companyName?.trim().charAt(0).toUpperCase() ?? '';
+function sectionTitle(snap: Snap, company?: Company) {
+  const first = (company?.displayName ?? snap.companyName)?.trim().charAt(0).toUpperCase() ?? '';
   return /^[A-Z]$/.test(first) ? first : '#';
 }
 
-function snapSearchText(snap: Snap) {
+function snapSearchText(snap: Snap, company?: Company) {
   return [
     snap.companyName,
     snap.companyType,
@@ -101,32 +102,44 @@ function snapSearchText(snap: Snap) {
     snap.companyWebsite,
     snap.description,
     snap.notes,
+    company?.displayName,
+    company?.companyType,
+    company?.phone,
+    company?.email,
+    company?.website,
+    company?.description,
+    snap.location ? 'located' : 'area not set',
   ]
     .filter(Boolean)
     .join(' ')
     .toLocaleLowerCase();
 }
 
-function displayCompanyName(snap: Snap) {
+function displayCompanyName(snap: Snap, company?: Company) {
+  if (company?.displayName) return company.displayName;
   if (snap.companyName) return snap.companyName;
   return isExtractionRunning(snap) ? 'Reading…' : 'Unknown company';
 }
 
 function SnapRow({
   snap,
+  company,
   onOpen,
   onToggleFavourite,
   onCall,
   onDelete,
 }: {
   snap: Snap;
+  company?: Company;
   onOpen: () => void;
   onToggleFavourite: () => void;
   onCall: () => void;
   onDelete: () => void;
 }) {
   const theme = useTheme();
-  const phone = snap.companyPhone?.trim();
+  const phone = snap.companyPhone?.trim() || company?.phone?.trim();
+  const companyName = displayCompanyName(snap, company);
+  const companyType = snap.companyType || company?.companyType;
   const area = snap.location ? 'Located' : 'Area not set';
 
   return (
@@ -135,18 +148,18 @@ function SnapRow({
       onLongPress={onDelete}
       delayLongPress={400}
       accessibilityRole="button"
-      accessibilityLabel={`Open ${displayCompanyName(snap)}`}
+      accessibilityLabel={`Open ${companyName}`}
       style={({ pressed }) => [styles.snapRow, pressed && { backgroundColor: theme.backgroundElement }]}>
-      <ThemedView style={[styles.avatar, { backgroundColor: avatarColor(snap.companyName) }]}>
-        <ThemedText style={styles.avatarText}>{companyInitials(snap.companyName)}</ThemedText>
+      <ThemedView style={[styles.avatar, { backgroundColor: avatarColor(companyName) }]}>
+        <ThemedText style={styles.avatarText}>{companyInitials(companyName)}</ThemedText>
       </ThemedView>
 
       <ThemedView style={styles.snapDetails}>
         <ThemedText type="smallBold" numberOfLines={1}>
-          {displayCompanyName(snap)}
+          {companyName}
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-          {[snap.companyType || 'Trade not set', area].join(' · ')}
+          {[companyType || 'Trade not set', area].join(' · ')}
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
           {phone || 'No phone number'}
@@ -159,13 +172,40 @@ function SnapRow({
         disabled={!phone}
         hitSlop={8}
         accessibilityRole="button"
-        accessibilityLabel={phone ? `Call ${displayCompanyName(snap)}` : 'No phone number available'}
+        accessibilityLabel={phone ? `Call ${companyName}` : 'No phone number available'}
         style={({ pressed }) => [
           styles.callButton,
           { backgroundColor: theme.accentSoft, opacity: !phone ? 0.35 : pressed ? 0.65 : 1 },
         ]}>
         <ThemedText style={[styles.callIcon, { color: theme.highlight }]}>☎</ThemedText>
       </Pressable>
+    </Pressable>
+  );
+}
+
+function CompanyRow({ company }: { company: Company }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={() => router.push(`/company/${company.id}` as Href)}
+      accessibilityRole="button"
+      accessibilityLabel={`Open company ${company.displayName}`}
+      style={({ pressed }) => [styles.companyRow, pressed && { backgroundColor: theme.backgroundElement }]}>
+      <ThemedView style={[styles.avatar, { backgroundColor: avatarColor(company.displayName) }]}>
+        <ThemedText style={styles.avatarText}>{companyInitials(company.displayName)}</ThemedText>
+      </ThemedView>
+      <ThemedView style={styles.snapDetails}>
+        <ThemedText type="smallBold" numberOfLines={1}>
+          {company.displayName}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+          {company.companyType || 'Trade not set'}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+          {company.phone || company.email || 'Shared company details'}
+        </ThemedText>
+      </ThemedView>
+      <ThemedText type="small" themeColor="accent">›</ThemedText>
     </Pressable>
   );
 }
@@ -177,10 +217,14 @@ export default function SnapsScreen() {
   const { album: albumParam } = useLocalSearchParams<{ album?: string }>();
 
   const [snaps, setSnaps] = useState<Snap[]>([]);
+  const [linkedCompanies, setLinkedCompanies] = useState<Map<string, Company>>(new Map());
   const [albums, setAlbums] = useState<Album[]>([]);
   const [albumFilter, setAlbumFilter] = useState<string | null>(albumParam ?? null);
   const [albumSnapIds, setAlbumSnapIds] = useState<Set<string> | null>(null);
   const [query, setQuery] = useState('');
+  const [companyResults, setCompanyResults] = useState<Company[]>([]);
+  const [isSearchingCompanies, setIsSearchingCompanies] = useState(false);
+  const [companySearchError, setCompanySearchError] = useState<string | null>(null);
   const [tradeFilter, setTradeFilter] = useState<string | null>(null);
   const [locationOnly, setLocationOnly] = useState(false);
   const [sortAscending, setSortAscending] = useState(true);
@@ -200,6 +244,39 @@ export default function SnapsScreen() {
     }
   }, [albumParam]);
 
+  useEffect(() => {
+    const search = query.trim();
+    if (search.length < 2) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setCompanyResults([]);
+      setCompanySearchError(null);
+      setIsSearchingCompanies(false);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setIsSearchingCompanies(true);
+      setCompanySearchError(null);
+      try {
+        const results = await searchCompanies(search);
+        if (!cancelled) setCompanyResults(results);
+      } catch (e) {
+        if (!cancelled) {
+          setCompanyResults([]);
+          setCompanySearchError(errorMessage(e));
+        }
+      } finally {
+        if (!cancelled) setIsSearchingCompanies(false);
+      }
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query]);
+
   const loadSnaps = useCallback(async () => {
     try {
       const [allSnaps, allAlbums, inAlbum] = await Promise.all([
@@ -207,7 +284,15 @@ export default function SnapsScreen() {
         listAlbums(),
         albumFilter ? listAlbumSnapIds(albumFilter) : Promise.resolve(null),
       ]);
+      let companyLinks: { snapId: string; company: Company }[] = [];
+      try {
+        companyLinks = await listMySnapCompanies(allSnaps.map((snap) => snap.id));
+      } catch (e) {
+        // Shared-company metadata is optional for older databases; private snaps still load.
+        console.warn('Could not load linked company metadata', errorMessage(e));
+      }
       setSnaps(allSnaps);
+      setLinkedCompanies(new Map(companyLinks.map(({ snapId, company }) => [snapId, company])));
       setAlbums(allAlbums);
       setAlbumSnapIds(inAlbum ? new Set(inAlbum) : null);
       if (albumFilter && !allAlbums.some((album) => album.id === albumFilter)) setAlbumFilter(null);
@@ -236,35 +321,39 @@ export default function SnapsScreen() {
       Array.from(
         new Set(
           snaps
-            .map((snap) => snap.companyType?.trim())
+            .map((snap) => snap.companyType?.trim() || linkedCompanies.get(snap.id)?.companyType?.trim())
             .filter((trade): trade is string => !!trade)
         )
       ).sort((a, b) => a.localeCompare(b)),
-    [snaps]
+    [linkedCompanies, snaps]
   );
 
   const filteredSnaps = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase();
     const filtered = snaps
       .filter((snap) => !albumSnapIds || albumSnapIds.has(snap.id))
-      .filter((snap) => !normalizedQuery || snapSearchText(snap).includes(normalizedQuery))
-      .filter((snap) => !tradeFilter || snap.companyType?.trim() === tradeFilter)
+      .filter((snap) => !normalizedQuery || snapSearchText(snap, linkedCompanies.get(snap.id)).includes(normalizedQuery))
+      .filter(
+        (snap) =>
+          !tradeFilter ||
+          (snap.companyType?.trim() || linkedCompanies.get(snap.id)?.companyType?.trim()) === tradeFilter
+      )
       .filter((snap) => !locationOnly || !!snap.location)
       .filter((snap) => activeTab !== 'favourites' || snap.isFavourite)
       .slice();
 
     filtered.sort((a, b) => {
-      const first = displayCompanyName(a).toLocaleLowerCase();
-      const second = displayCompanyName(b).toLocaleLowerCase();
+      const first = displayCompanyName(a, linkedCompanies.get(a.id)).toLocaleLowerCase();
+      const second = displayCompanyName(b, linkedCompanies.get(b.id)).toLocaleLowerCase();
       return sortAscending ? first.localeCompare(second) : second.localeCompare(first);
     });
     return filtered;
-  }, [activeTab, albumSnapIds, locationOnly, query, snaps, sortAscending, tradeFilter]);
+  }, [activeTab, albumSnapIds, linkedCompanies, locationOnly, query, snaps, sortAscending, tradeFilter]);
 
   const sections = useMemo<SnapSection[]>(() => {
     const grouped = new Map<string, Snap[]>();
     for (const snap of filteredSnaps) {
-      const title = sectionTitle(snap);
+      const title = sectionTitle(snap, linkedCompanies.get(snap.id));
       const group = grouped.get(title) ?? [];
       group.push(snap);
       grouped.set(title, group);
@@ -272,7 +361,7 @@ export default function SnapsScreen() {
     return [...grouped.entries()]
       .sort(([first], [second]) => (first === '#' ? 1 : second === '#' ? -1 : first.localeCompare(second)))
       .map(([title, data]) => ({ title, data }));
-  }, [filteredSnaps]);
+  }, [filteredSnaps, linkedCompanies]);
 
   useFocusEffect(
     useCallback(() => {
@@ -423,6 +512,19 @@ export default function SnapsScreen() {
     if (error) showError('Sign out failed', error.message);
   };
 
+  const openAddMenu = () => {
+    if (Platform.OS === 'web') {
+      void addSnap('library');
+      return;
+    }
+
+    Alert.alert('Add snap', 'Take a new photo or choose an existing one.', [
+      { text: 'Take photo', onPress: () => void addSnap('camera') },
+      { text: 'Choose from library', onPress: () => void addSnap('library') },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
   const emptyState = (
     <ThemedView style={styles.emptyState}>
       <ThemedText type="smallBold">
@@ -492,10 +594,10 @@ export default function SnapsScreen() {
             My snaps
           </ThemedText>
           <Pressable
-            onPress={() => void addSnap(Platform.OS === 'web' ? 'library' : 'camera')}
+            onPress={openAddMenu}
             disabled={isUploading}
             accessibilityRole="button"
-            accessibilityLabel="Add snap"
+            accessibilityLabel="Add snap: take a photo or choose from the photo library"
             style={({ pressed }) => [
               styles.addButton,
               { backgroundColor: theme.highlight, opacity: isUploading ? 0.45 : pressed ? 0.7 : 1 },
@@ -573,6 +675,28 @@ export default function SnapsScreen() {
           </Pressable>
         )}
 
+        {query.trim().length >= 2 && !isLoading && (
+          <ThemedView type="backgroundElement" style={styles.companySearchResults}>
+            <ThemedView style={styles.companyResultsHeading}>
+              <ThemedText type="smallBold">Companies</ThemedText>
+              {isSearchingCompanies && <ActivityIndicator size="small" color={theme.highlight} />}
+            </ThemedView>
+            {companySearchError ? (
+              <ThemedText type="small" style={{ color: theme.danger }}>
+                Company search unavailable: {companySearchError}
+              </ThemedText>
+            ) : companyResults.length ? (
+              companyResults.map((company) => <CompanyRow key={company.id} company={company} />)
+            ) : (
+              !isSearchingCompanies && (
+                <ThemedText type="small" themeColor="textSecondary">
+                  No matching companies.
+                </ThemedText>
+              )
+            )}
+          </ThemedView>
+        )}
+
         {isLoading ? (
           <ThemedView style={styles.centerFill}>
             <ActivityIndicator color={theme.textSecondary} />
@@ -589,7 +713,15 @@ export default function SnapsScreen() {
             contentContainerStyle={!sections.length ? styles.centerFill : styles.listContent}
             refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />}
             stickySectionHeadersEnabled={false}
-            ListEmptyComponent={emptyState}
+            ListEmptyComponent={
+              companyResults.length ? (
+                <ThemedText type="small" themeColor="textSecondary" style={styles.companyResultsEmpty}>
+                  No matching private snaps.
+                </ThemedText>
+              ) : (
+                emptyState
+              )
+            }
             renderSectionHeader={({ section }) => (
               <ThemedView type="backgroundElement" style={styles.sectionHeader}>
                 <ThemedText type="smallBold">{section.title}</ThemedText>
@@ -598,6 +730,7 @@ export default function SnapsScreen() {
             renderItem={({ item }) => (
               <SnapRow
                 snap={item}
+                company={linkedCompanies.get(item.id)}
                 onOpen={() => openSnap(item)}
                 onToggleFavourite={() => void toggleFavourite(item)}
                 onCall={() => void handleCall(item)}
@@ -809,6 +942,31 @@ const styles = StyleSheet.create({
   list: {
     flex: 1,
     marginTop: Spacing.two,
+  },
+  companySearchResults: {
+    borderRadius: 12,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.two,
+    marginBottom: Spacing.two,
+  },
+  companyResultsHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.one,
+    paddingBottom: Spacing.one,
+  },
+  companyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingVertical: Spacing.two,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#E8E0DB',
+  },
+  companyResultsEmpty: {
+    paddingHorizontal: Spacing.one,
+    paddingVertical: Spacing.one,
   },
   listContent: {
     paddingBottom: Spacing.two,

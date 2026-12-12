@@ -58,10 +58,37 @@ function toMember(row: CompanyMemberRow): CompanyMember {
 export async function searchCompanies(query = ''): Promise<Company[]> {
   const { data, error } = await supabase.rpc('search_companies', {
     p_query: query.trim(),
-    p_limit: 50,
+    p_limit: 10,
   });
   if (error) throw error;
   return (data as CompanyRow[]).map(toCompany);
+}
+
+/** Returns shared company metadata linked to the signed-in user's private snaps. */
+export async function listMySnapCompanies(snapIds: string[]): Promise<{ snapId: string; company: Company }[]> {
+  if (!snapIds.length) return [];
+
+  const { data: links, error: linkError } = await supabase
+    .from('snap_company_links')
+    .select('snap_id, company_id')
+    .in('snap_id', snapIds)
+    .returns<{ snap_id: string; company_id: string }[]>();
+  if (linkError) throw linkError;
+  if (!links.length) return [];
+
+  const companyIds = [...new Set(links.map((link) => link.company_id))];
+  const { data: rows, error: companyError } = await supabase
+    .from('companies')
+    .select('id, display_name, company_type, website, phone, email, description')
+    .in('id', companyIds)
+    .returns<CompanyRow[]>();
+  if (companyError) throw companyError;
+
+  const companies = new Map(rows.map((row) => [row.id, toCompany(row)]));
+  return links.flatMap((link) => {
+    const company = companies.get(link.company_id);
+    return company ? [{ snapId: link.snap_id, company }] : [];
+  });
 }
 
 export async function getCompany(companyId: string): Promise<Company | null> {
