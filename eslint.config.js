@@ -6,5 +6,9 @@ module.exports = defineConfig([
   expoConfig,
   {
     ignores: ['dist/*', 'node_modules/*', '.expo/*', 'ios/*', 'android/*'],
+    settings: {
+      // Expo resolves this import to .native.ts or .web.ts at bundle time.
+      'import/ignore': ['^@/lib/supabase$'],
+    },
   },
 ]);
