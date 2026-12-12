@@ -11,3 +11,13 @@ jobs:
     type: build
     params:
       platform: ios
+
+  testflight:
+    name: Distribute to TestFlight
+    type: testflight
+    needs: [build_ios]
+    params:
+      build_id: ${{ needs.build_ios.outputs.build_id }}
+      # optional:
+      # internal_groups: ['QA Team']
+      # changelog: "Latest changes from main"      
