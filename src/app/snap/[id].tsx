@@ -1,0 +1,698 @@
+import { Image } from 'expo-image';
+import { Stack, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import {
+    ActivityIndicator,
+    Alert,
+    KeyboardAvoidingView,
+    Linking,
+    Platform,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    TextInput,
+    type TextInputProps,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { AlbumPicker } from '@/components/album-picker';
+import { FavouriteStar } from '@/components/favourite-star';
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { TradePicker } from '@/components/trade-picker';
+import { FontFamily, MaxContentWidth, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { listAlbums, listSnapAlbumIds, type Album } from '@/lib/albums';
+import {
+    callCompany,
+    dialableNumber,
+    emailCompany,
+    isUkMobile,
+    textCompany,
+    validEmail,
+} from '@/lib/contact';
+import { shareSnap } from '@/lib/share';
+import {
+    extractSnapDetails,
+    getSnap,
+    isExtractionRunning,
+    setFavourite,
+    updateSnapDetails,
+    type Snap,
+} from '@/lib/snaps';
+
+type Form = {
+  companyName: string;
+  companyType: string;
+  companyWebsite: string;
+  companyPhone: string;
+  companyEmail: string;
+  description: string;
+  notes: string;
+};
+
+const EMPTY_FORM: Form = {
+  companyName: '',
+  companyType: '',
+  companyWebsite: '',
+  companyPhone: '',
+  companyEmail: '',
+  description: '',
+  notes: '',
+};
+
+function toForm(snap: Snap): Form {
+  return {
+    companyName: snap.companyName ?? '',
+    companyType: snap.companyType ?? '',
+    companyWebsite: snap.companyWebsite ?? '',
+    companyPhone: snap.companyPhone ?? '',
+    companyEmail: snap.companyEmail ?? '',
+    description: snap.description ?? '',
+    notes: snap.notes ?? '',
+  };
+}
+
+function errorMessage(e: unknown): string {
+  if (e instanceof Error) return e.message;
+  if (e && typeof e === 'object' && typeof (e as { message?: unknown }).message === 'string') {
+    return (e as { message: string }).message;
+  }
+  return String(e);
+}
+
+function showError(title: string, message: string) {
+  if (Platform.OS === 'web') window.alert(`${title}\n\n${message}`);
+  else Alert.alert(title, message);
+}
+
+function mapsUrl(latitude: number, longitude: number) {
+  const point = `${latitude},${longitude}`;
+  return Platform.OS === 'ios'
+    ? `https://maps.apple.com/?ll=${point}&q=${point}`
+    : `https://www.google.com/maps/search/?api=1&query=${point}`;
+}
+
+function websiteUrl(website: string) {
+  return /^https?:\/\//i.test(website) ? website : `https://${website}`;
+}
+
+export default function SnapDetailScreen() {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const { id } = useLocalSearchParams<{ id: string }>();
+
+  const [snap, setSnap] = useState<Snap | null>(null);
+  const [form, setForm] = useState<Form>(EMPTY_FORM);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isReading, setIsReading] = useState(false);
+  const [savedMessage, setSavedMessage] = useState<string | null>(null);
+  const [albums, setAlbums] = useState<Album[]>([]);
+  const [albumIds, setAlbumIds] = useState<string[]>([]);
+  const [pickingAlbums, setPickingAlbums] = useState(false);
+  const [isSharing, setIsSharing] = useState(false);
+
+  const loadAlbums = useCallback(async () => {
+    if (!id) return;
+    try {
+      const [all, mine] = await Promise.all([listAlbums(), listSnapAlbumIds(id)]);
+      setAlbums(all);
+      setAlbumIds(mine);
+    } catch (e) {
+      console.warn('Could not load albums', errorMessage(e));
+    }
+  }, [id]);
+
+  useEffect(() => {
+    // This effect intentionally starts the async album load for the current snap.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadAlbums();
+  }, [loadAlbums]);
+
+  const snapAlbums = albums.filter((a) => albumIds.includes(a.id));
+
+  /** Stars or unstars the snap straight away, undoing the change if saving fails. */
+  const toggleFavourite = async () => {
+    if (!snap) return;
+    const next = !snap.isFavourite;
+    setSnap((current) => (current ? { ...current, isFavourite: next } : current));
+    try {
+      await setFavourite(snap.id, next);
+    } catch (e) {
+      setSnap((current) => (current ? { ...current, isFavourite: !next } : current));
+      showError('Could not update favourite', errorMessage(e));
+    }
+  };
+
+  const contactAction = async (action: () => Promise<void>) => {
+    try {
+      await action();
+    } catch (e) {
+      showError('Couldn’t open that app', errorMessage(e));
+    }
+  };
+
+  const handleShare = async () => {
+    if (!snap) return;
+    if (isDirty) {
+      showError('Unsaved changes', 'Save your changes first so they’re included when you share.');
+      return;
+    }
+    setIsSharing(true);
+    try {
+      await shareSnap(snap);
+    } catch (e) {
+      showError('Could not share', errorMessage(e));
+    } finally {
+      setIsSharing(false);
+    }
+  };
+
+  const load = useCallback(async () => {
+    if (!id) return;
+    try {
+      const loaded = await getSnap(id);
+      setSnap(loaded);
+      if (loaded) setForm(toForm(loaded));
+    } catch (e) {
+      showError('Could not load snap', errorMessage(e));
+    }
+  }, [id]);
+
+  useEffect(() => {
+    // Keep the initial loading state until the async snap request settles.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load().finally(() => setIsLoading(false));
+  }, [load]);
+
+  const isDirty = !!snap && JSON.stringify(form) !== JSON.stringify(toForm(snap));
+  const isBusy = isSaving || isReading;
+  const extractionRunning = isReading || (!!snap && isExtractionRunning(snap));
+
+  const setField = (field: keyof Form) => (value: string) => {
+    setForm((current) => ({ ...current, [field]: value }));
+    setSavedMessage(null);
+  };
+
+  const handleSave = async () => {
+    if (!snap || !isDirty) return;
+    setIsSaving(true);
+    try {
+      const value = (text: string) => text.trim() || null;
+      await updateSnapDetails(snap.id, {
+        companyName: value(form.companyName),
+        companyType: value(form.companyType),
+        companyWebsite: value(form.companyWebsite),
+        companyPhone: value(form.companyPhone),
+        companyEmail: value(form.companyEmail),
+        description: value(form.description),
+        notes: value(form.notes),
+      });
+      await load();
+      setSavedMessage('Saved.');
+    } catch (e) {
+      showError('Could not save', errorMessage(e));
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleReadAgain = async () => {
+    if (!snap) return;
+    if (isDirty) {
+      showError('Unsaved changes', 'Save or undo your changes before reading the photo again.');
+      return;
+    }
+    setIsReading(true);
+    setSavedMessage(null);
+    try {
+      await extractSnapDetails(snap.id);
+    } catch (e) {
+      showError('Could not read the photo', errorMessage(e));
+    } finally {
+      await load();
+      setIsReading(false);
+    }
+  };
+
+  const inputProps = (field: keyof Form): TextInputProps => ({
+    value: form[field],
+    onChangeText: setField(field),
+    editable: !isBusy,
+    placeholderTextColor: theme.textSecondary,
+    style: [
+      styles.input,
+      {
+        color: theme.text,
+        backgroundColor: theme.background,
+        borderColor: theme.backgroundSelected,
+      },
+    ],
+  });
+
+  const showStatusCard =
+    !snap || extractionRunning || snap.extractionStatus !== 'done';
+
+  // Contact buttons appear only when the saved details support them.
+  const email = validEmail(snap?.companyEmail);
+  const phone = dialableNumber(snap?.companyPhone);
+  const contactButtons = [
+    email && {
+      key: 'email',
+      label: 'Email',
+      accessibilityLabel: `Email ${snap?.companyName ?? 'the company'}`,
+      onPress: () => emailCompany(email),
+    },
+    phone && isUkMobile(phone) && {
+      key: 'text',
+      label: 'Text',
+      accessibilityLabel: `Text ${snap?.companyName ?? 'the company'}`,
+      onPress: () => textCompany(phone),
+    },
+    phone && {
+      key: 'call',
+      label: 'Call',
+      accessibilityLabel: `Call ${snap?.companyName ?? 'the company'}`,
+      onPress: () => callCompany(phone),
+    },
+  ].filter((b): b is { key: string; label: string; accessibilityLabel: string; onPress: () => Promise<void> } => !!b);
+
+  if (isLoading) {
+    return (
+      <ThemedView style={styles.centerFill}>
+        <ActivityIndicator color={theme.textSecondary} />
+      </ThemedView>
+    );
+  }
+
+  if (!snap) {
+    return (
+      <ThemedView style={styles.centerFill}>
+        <ThemedText>This snap could not be found.</ThemedText>
+      </ThemedView>
+    );
+  }
+
+  const uploaded = new Date(snap.uploadedAt).toLocaleString();
+
+  return (
+    <ThemedView style={styles.container}>
+      <Stack.Screen
+        options={{
+          title: snap.companyName ?? 'Snap',
+          headerRight: () => (
+            <FavouriteStar isFavourite={snap.isFavourite} onToggle={toggleFavourite} size={24} />
+          ),
+        }}
+      />
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}>
+        <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={[
+            styles.scroll,
+            { paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: Spacing.four },
+          ]}
+          keyboardShouldPersistTaps="handled">
+          <ThemedView style={styles.content}>
+            <ThemedView style={styles.photoWrap}>
+              <Image
+                source={snap.url ? { uri: snap.url } : undefined}
+                style={[styles.photo, { backgroundColor: theme.backgroundElement }]}
+                contentFit="contain"
+                transition={150}
+              />
+              <Pressable
+                onPress={handleReadAgain}
+                disabled={isBusy || extractionRunning}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Read details from photo again"
+                accessibilityHint="Replaces company name, type, website, phone, email and description. Notes are kept."
+                style={({ pressed }) => [
+                  styles.refreshButton,
+                  { opacity: isBusy && !extractionRunning ? 0.5 : pressed ? 0.7 : 1 },
+                ]}>
+                {extractionRunning ? (
+                  <ActivityIndicator size="small" color="#ffffff" />
+                ) : (
+                  <ThemedText style={styles.refreshIcon}>↻</ThemedText>
+                )}
+              </Pressable>
+            </ThemedView>
+            <ThemedText type="small" themeColor="textSecondary">
+              Uploaded {uploaded}
+            </ThemedText>
+            {snap.location ? (
+              <ThemedView type="backgroundElement" style={styles.locationCard}>
+                <ThemedView type="backgroundElement" style={styles.locationText}>
+                  <ThemedText type="smallBold">Location</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {snap.location.latitude.toFixed(5)}, {snap.location.longitude.toFixed(5)}
+                    {snap.location.source === 'device' ? ' (phone location)' : ''}
+                  </ThemedText>
+                </ThemedView>
+                <Pressable
+                  onPress={() =>
+                    Linking.openURL(mapsUrl(snap.location!.latitude, snap.location!.longitude))
+                  }
+                  style={({ pressed }) => [
+                    styles.mapButton,
+                    { backgroundColor: theme.primary, opacity: pressed ? 0.7 : 1 },
+                  ]}>
+                  <ThemedText type="smallBold" style={{ color: theme.onPrimary }}>
+                    Show on map
+                  </ThemedText>
+                </Pressable>
+              </ThemedView>
+            ) : (
+              <ThemedText type="small" themeColor="textSecondary">
+                No location saved for this photo.
+              </ThemedText>
+            )}
+
+            <ThemedView style={styles.actionRow}>
+              <Pressable
+                onPress={handleShare}
+                disabled={isSharing}
+                accessibilityRole="button"
+                accessibilityLabel="Share snap"
+                style={({ pressed }) => [
+                  styles.actionButton,
+                  { borderColor: theme.backgroundSelected, opacity: isSharing ? 0.4 : pressed ? 0.7 : 1 },
+                ]}>
+                {isSharing ? (
+                  <ActivityIndicator size="small" color={theme.textSecondary} />
+                ) : (
+                  <ThemedText type="smallBold" themeColor="accent">
+                    Share
+                  </ThemedText>
+                )}
+              </Pressable>
+              {contactButtons.map((button) => (
+                <Pressable
+                  key={button.key}
+                  onPress={() => contactAction(button.onPress)}
+                  accessibilityRole="button"
+                  accessibilityLabel={button.accessibilityLabel}
+                  style={({ pressed }) => [
+                    styles.actionButton,
+                    { backgroundColor: theme.primary, borderColor: theme.primary, opacity: pressed ? 0.7 : 1 },
+                  ]}>
+                  <ThemedText type="smallBold" style={{ color: theme.onPrimary }}>
+                    {button.label}
+                  </ThemedText>
+                </Pressable>
+              ))}
+            </ThemedView>
+
+            <ThemedView type="backgroundElement" style={styles.statusCard}>
+              <ThemedView type="backgroundElement" style={styles.albumsHeader}>
+                <ThemedText type="smallBold" style={styles.flex}>
+                  Albums
+                </ThemedText>
+                <Pressable onPress={() => setPickingAlbums(true)} hitSlop={8}>
+                  <ThemedText type="linkPrimary">
+                    {snapAlbums.length ? 'Change' : 'Add to album'}
+                  </ThemedText>
+                </Pressable>
+              </ThemedView>
+              {snapAlbums.length ? (
+                <ThemedView type="backgroundElement" style={styles.chips}>
+                  {snapAlbums.map((album) => (
+                    <ThemedView
+                      key={album.id}
+                      style={[styles.chip, { backgroundColor: theme.accentSoft }]}>
+                      <ThemedText type="smallBold" themeColor="accent">
+                        {album.name}
+                      </ThemedText>
+                    </ThemedView>
+                  ))}
+                </ThemedView>
+              ) : (
+                <ThemedText type="small" themeColor="textSecondary">
+                  Not in any albums.
+                </ThemedText>
+              )}
+            </ThemedView>
+
+            {showStatusCard && (
+              <ThemedView type="backgroundElement" style={styles.statusCard}>
+                {extractionRunning ? (
+                  <ThemedView type="backgroundElement" style={styles.statusRow}>
+                    <ActivityIndicator size="small" color={theme.textSecondary} />
+                    <ThemedText type="small">Reading company details from the photo…</ThemedText>
+                  </ThemedView>
+                ) : snap.extractionStatus === 'failed' ? (
+                  <>
+                    <ThemedText type="smallBold">Couldn’t read the photo</ThemedText>
+                    {snap.extractionError && (
+                      <ThemedText type="small" themeColor="textSecondary">
+                        {snap.extractionError}
+                      </ThemedText>
+                    )}
+                    <ThemedText type="small" themeColor="textSecondary">
+                      Tap ↻ on the photo to try again.
+                    </ThemedText>
+                  </>
+                ) : (
+                  <>
+                    <ThemedText type="smallBold">Details haven’t been read yet</ThemedText>
+                    <ThemedText type="small" themeColor="textSecondary">
+                      Tap ↻ on the photo to read them.
+                    </ThemedText>
+                  </>
+                )}
+              </ThemedView>
+            )}
+
+            <ThemedView type="backgroundElement" style={styles.form}>
+              <ThemedText type="small">Company name</ThemedText>
+              <TextInput {...inputProps('companyName')} placeholder="Not found yet" />
+
+              <ThemedText type="small">Type</ThemedText>
+              <TradePicker
+                value={form.companyType}
+                onChange={setField('companyType')}
+                disabled={isBusy}
+              />
+
+              <ThemedText type="small">Website</ThemedText>
+              <TextInput
+                {...inputProps('companyWebsite')}
+                placeholder="Not found yet"
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+              />
+              {!!snap.companyWebsite && (
+                <Pressable onPress={() => Linking.openURL(websiteUrl(snap.companyWebsite!))}>
+                  <ThemedText type="linkPrimary">Open website</ThemedText>
+                </Pressable>
+              )}
+
+              <ThemedText type="small">Phone number</ThemedText>
+              <TextInput
+                {...inputProps('companyPhone')}
+                placeholder="Not found yet"
+                keyboardType="phone-pad"
+              />
+
+              <ThemedText type="small">Email</ThemedText>
+              <TextInput
+                {...inputProps('companyEmail')}
+                placeholder="Not found yet"
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="email-address"
+                autoComplete="email"
+              />
+
+              <ThemedText type="small">Description</ThemedText>
+              <TextInput
+                {...inputProps('description')}
+                placeholder="Not found yet"
+                multiline
+                style={[inputProps('description').style, styles.multiline]}
+              />
+
+              <ThemedText type="small">Notes</ThemedText>
+              <TextInput
+                {...inputProps('notes')}
+                placeholder="Add your own notes"
+                multiline
+                style={[inputProps('notes').style, styles.multiline]}
+              />
+
+              {savedMessage && <ThemedText type="small">{savedMessage}</ThemedText>}
+
+              <Pressable
+                onPress={handleSave}
+                disabled={!isDirty || isBusy}
+                style={({ pressed }) => [
+                  styles.button,
+                  {
+                    backgroundColor: theme.primary,
+                    opacity: !isDirty || isBusy ? 0.4 : pressed ? 0.7 : 1,
+                  },
+                ]}>
+                {isSaving ? (
+                  <ActivityIndicator color={theme.onPrimary} />
+                ) : (
+                  <ThemedText style={[styles.buttonText, { color: theme.onPrimary }]}>
+                    Save
+                  </ThemedText>
+                )}
+              </Pressable>
+            </ThemedView>
+
+          </ThemedView>
+        </ScrollView>
+      </KeyboardAvoidingView>
+
+      <AlbumPicker
+        visible={pickingAlbums}
+        snapId={snap.id}
+        selectedIds={albumIds}
+        onClose={() => setPickingAlbums(false)}
+        onSaved={async () => {
+          setPickingAlbums(false);
+          await loadAlbums();
+        }}
+      />
+    </ThemedView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  flex: {
+    flex: 1,
+  },
+  centerFill: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: Spacing.four,
+  },
+  scroll: {
+    alignItems: 'center',
+    paddingVertical: Spacing.four,
+  },
+  content: {
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    paddingHorizontal: Spacing.four,
+    gap: Spacing.three,
+  },
+  photoWrap: {
+    width: '100%',
+  },
+  refreshButton: {
+    position: 'absolute',
+    top: Spacing.two,
+    right: Spacing.two,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(31, 12, 14, 0.66)',
+  },
+  refreshIcon: {
+    color: '#ffffff',
+    fontSize: 22,
+    lineHeight: 26,
+  },
+  photo: {
+    width: '100%',
+    height: 200,
+    borderRadius: Spacing.three,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+  },
+  actionButton: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingVertical: Spacing.two + Spacing.one,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+  },
+  albumsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.two,
+  },
+  chip: {
+    borderRadius: 999,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.one,
+  },
+  locationCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    padding: Spacing.three,
+    borderRadius: Spacing.three,
+  },
+  locationText: {
+    flex: 1,
+    gap: Spacing.half,
+  },
+  mapButton: {
+    borderRadius: 12,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+  },
+  statusCard: {
+    gap: Spacing.two,
+    padding: Spacing.three,
+    borderRadius: Spacing.three,
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  form: {
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.four,
+    borderRadius: Spacing.four,
+  },
+  input: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two + Spacing.one,
+    fontSize: 16,
+    fontFamily: FontFamily.regular,
+    marginBottom: Spacing.one,
+  },
+  multiline: {
+    minHeight: 88,
+    textAlignVertical: 'top',
+  },
+  button: {
+    marginTop: Spacing.two,
+    borderRadius: 12,
+    paddingVertical: Spacing.three,
+    alignItems: 'center',
+  },
+  buttonText: {
+    fontWeight: '600',
+  },
+});

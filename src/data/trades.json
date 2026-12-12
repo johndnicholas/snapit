@@ -1,0 +1,982 @@
+{
+  "description": "Everyday UK trades and business types used for a snap's company_type. sicCode is the nearest UK SIC 2007 code (Companies House condensed list) where one clearly applies; a trade can span several codes, so treat it as a guide. 'Other' is for anything not listed.",
+  "version": 1,
+  "trades": [
+    {
+      "id": "builder",
+      "name": "Builder",
+      "category": "Building & Trades",
+      "sicCode": "41202",
+      "keywords": [
+        "construction",
+        "extension",
+        "renovation"
+      ]
+    },
+    {
+      "id": "bricklayer",
+      "name": "Bricklayer",
+      "category": "Building & Trades",
+      "sicCode": "43999",
+      "keywords": [
+        "brickwork",
+        "pointing"
+      ]
+    },
+    {
+      "id": "carpenter",
+      "name": "Carpenter",
+      "category": "Building & Trades",
+      "sicCode": "43320",
+      "keywords": [
+        "joiner",
+        "joinery"
+      ]
+    },
+    {
+      "id": "plasterer",
+      "name": "Plasterer",
+      "category": "Building & Trades",
+      "sicCode": "43310",
+      "keywords": [
+        "plastering",
+        "rendering"
+      ]
+    },
+    {
+      "id": "painter-and-decorator",
+      "name": "Painter & Decorator",
+      "category": "Building & Trades",
+      "sicCode": "43341",
+      "keywords": [
+        "painting",
+        "decorating",
+        "wallpaper"
+      ]
+    },
+    {
+      "id": "plumber",
+      "name": "Plumber",
+      "category": "Building & Trades",
+      "sicCode": "43220",
+      "keywords": [
+        "plumbing",
+        "leaks",
+        "pipes"
+      ]
+    },
+    {
+      "id": "heating-engineer",
+      "name": "Heating Engineer",
+      "category": "Building & Trades",
+      "sicCode": "43220",
+      "keywords": [
+        "boiler",
+        "central",
+        "heating",
+        "gas",
+        "safe"
+      ]
+    },
+    {
+      "id": "electrician",
+      "name": "Electrician",
+      "category": "Building & Trades",
+      "sicCode": "43210",
+      "keywords": [
+        "electrical",
+        "wiring",
+        "rewire"
+      ]
+    },
+    {
+      "id": "roofer",
+      "name": "Roofer",
+      "category": "Building & Trades",
+      "sicCode": "43910",
+      "keywords": [
+        "roofing",
+        "gutters",
+        "flat",
+        "roof"
+      ]
+    },
+    {
+      "id": "tiler",
+      "name": "Tiler",
+      "category": "Building & Trades",
+      "sicCode": "43330",
+      "keywords": [
+        "tiling",
+        "wall",
+        "floor",
+        "tiles"
+      ]
+    },
+    {
+      "id": "flooring-fitter",
+      "name": "Flooring Fitter",
+      "category": "Building & Trades",
+      "sicCode": "43330",
+      "keywords": [
+        "carpet",
+        "laminate",
+        "wood",
+        "floor"
+      ]
+    },
+    {
+      "id": "window-and-door-fitter",
+      "name": "Window & Door Fitter",
+      "category": "Building & Trades",
+      "sicCode": "43342",
+      "keywords": [
+        "glazier",
+        "glazing",
+        "double",
+        "glazing",
+        "upvc"
+      ]
+    },
+    {
+      "id": "kitchen-fitter",
+      "name": "Kitchen Fitter",
+      "category": "Building & Trades",
+      "sicCode": "43320",
+      "keywords": [
+        "kitchens",
+        "worktops"
+      ]
+    },
+    {
+      "id": "bathroom-fitter",
+      "name": "Bathroom Fitter",
+      "category": "Building & Trades",
+      "sicCode": "43390",
+      "keywords": [
+        "bathrooms",
+        "shower",
+        "wet",
+        "room"
+      ]
+    },
+    {
+      "id": "scaffolder",
+      "name": "Scaffolder",
+      "category": "Building & Trades",
+      "sicCode": "43991",
+      "keywords": [
+        "scaffolding"
+      ]
+    },
+    {
+      "id": "groundworker",
+      "name": "Groundworker",
+      "category": "Building & Trades",
+      "sicCode": "43120",
+      "keywords": [
+        "groundworks",
+        "excavation",
+        "drainage"
+      ]
+    },
+    {
+      "id": "driveway-and-paving",
+      "name": "Driveway & Paving",
+      "category": "Building & Trades",
+      "sicCode": "43999",
+      "keywords": [
+        "block",
+        "paving",
+        "tarmac",
+        "resin"
+      ]
+    },
+    {
+      "id": "insulation-installer",
+      "name": "Insulation Installer",
+      "category": "Building & Trades",
+      "sicCode": "43290",
+      "keywords": [
+        "loft",
+        "cavity",
+        "wall",
+        "insulation"
+      ]
+    },
+    {
+      "id": "damp-proofing",
+      "name": "Damp Proofing",
+      "category": "Building & Trades",
+      "sicCode": "43999",
+      "keywords": [
+        "damp",
+        "mould",
+        "timber",
+        "treatment"
+      ]
+    },
+    {
+      "id": "air-conditioning",
+      "name": "Air Conditioning",
+      "category": "Building & Trades",
+      "sicCode": "43220",
+      "keywords": [
+        "air",
+        "con",
+        "hvac",
+        "ventilation"
+      ]
+    },
+    {
+      "id": "solar-and-ev-installer",
+      "name": "Solar & EV Installer",
+      "category": "Building & Trades",
+      "sicCode": "43210",
+      "keywords": [
+        "solar",
+        "panels",
+        "battery",
+        "ev",
+        "charger"
+      ]
+    },
+    {
+      "id": "handyman",
+      "name": "Handyman",
+      "category": "Home Services",
+      "sicCode": "43999",
+      "keywords": [
+        "odd",
+        "jobs",
+        "repairs",
+        "maintenance"
+      ]
+    },
+    {
+      "id": "locksmith",
+      "name": "Locksmith",
+      "category": "Home Services",
+      "sicCode": null,
+      "keywords": [
+        "locks",
+        "keys",
+        "lockout"
+      ]
+    },
+    {
+      "id": "security-and-alarms",
+      "name": "Security & Alarms",
+      "category": "Home Services",
+      "sicCode": "80200",
+      "keywords": [
+        "cctv",
+        "burglar",
+        "alarm",
+        "security",
+        "systems"
+      ]
+    },
+    {
+      "id": "cleaner",
+      "name": "Cleaner",
+      "category": "Home Services",
+      "sicCode": "81210",
+      "keywords": [
+        "domestic",
+        "cleaning",
+        "office",
+        "cleaning"
+      ]
+    },
+    {
+      "id": "window-cleaner",
+      "name": "Window Cleaner",
+      "category": "Home Services",
+      "sicCode": "81229",
+      "keywords": [
+        "windows",
+        "gutter",
+        "cleaning"
+      ]
+    },
+    {
+      "id": "carpet-cleaner",
+      "name": "Carpet Cleaner",
+      "category": "Home Services",
+      "sicCode": "81229",
+      "keywords": [
+        "upholstery",
+        "cleaning"
+      ]
+    },
+    {
+      "id": "chimney-sweep",
+      "name": "Chimney Sweep",
+      "category": "Home Services",
+      "sicCode": "81229",
+      "keywords": [
+        "chimney",
+        "flue"
+      ]
+    },
+    {
+      "id": "pest-control",
+      "name": "Pest Control",
+      "category": "Home Services",
+      "sicCode": "81291",
+      "keywords": [
+        "rats",
+        "mice",
+        "wasps"
+      ]
+    },
+    {
+      "id": "removals",
+      "name": "Removals",
+      "category": "Home Services",
+      "sicCode": "49420",
+      "keywords": [
+        "removal",
+        "company",
+        "house",
+        "move",
+        "man",
+        "and",
+        "van"
+      ]
+    },
+    {
+      "id": "waste-and-skip-hire",
+      "name": "Waste & Skip Hire",
+      "category": "Home Services",
+      "sicCode": "38110",
+      "keywords": [
+        "rubbish",
+        "clearance",
+        "skip"
+      ]
+    },
+    {
+      "id": "upholsterer",
+      "name": "Upholsterer",
+      "category": "Home Services",
+      "sicCode": "95240",
+      "keywords": [
+        "furniture",
+        "reupholstery"
+      ]
+    },
+    {
+      "id": "gardener",
+      "name": "Gardener",
+      "category": "Outdoor & Garden",
+      "sicCode": "81300",
+      "keywords": [
+        "garden",
+        "maintenance",
+        "lawn",
+        "mowing"
+      ]
+    },
+    {
+      "id": "landscaper",
+      "name": "Landscaper",
+      "category": "Outdoor & Garden",
+      "sicCode": "81300",
+      "keywords": [
+        "landscaping",
+        "garden",
+        "design"
+      ]
+    },
+    {
+      "id": "tree-surgeon",
+      "name": "Tree Surgeon",
+      "category": "Outdoor & Garden",
+      "sicCode": "81300",
+      "keywords": [
+        "arborist",
+        "tree",
+        "felling"
+      ]
+    },
+    {
+      "id": "fencing-contractor",
+      "name": "Fencing Contractor",
+      "category": "Outdoor & Garden",
+      "sicCode": "43999",
+      "keywords": [
+        "fences",
+        "gates"
+      ]
+    },
+    {
+      "id": "garden-centre",
+      "name": "Garden Centre",
+      "category": "Outdoor & Garden",
+      "sicCode": "47760",
+      "keywords": [
+        "plants",
+        "nursery"
+      ]
+    },
+    {
+      "id": "mechanic",
+      "name": "Mechanic",
+      "category": "Motor & Transport",
+      "sicCode": "45200",
+      "keywords": [
+        "garage",
+        "car",
+        "repair",
+        "servicing",
+        "mot"
+      ]
+    },
+    {
+      "id": "tyre-fitter",
+      "name": "Tyre Fitter",
+      "category": "Motor & Transport",
+      "sicCode": "45200",
+      "keywords": [
+        "tyres",
+        "wheels"
+      ]
+    },
+    {
+      "id": "car-valeting",
+      "name": "Car Valeting",
+      "category": "Motor & Transport",
+      "sicCode": null,
+      "keywords": [
+        "car",
+        "wash",
+        "detailing"
+      ]
+    },
+    {
+      "id": "car-dealer",
+      "name": "Car Dealer",
+      "category": "Motor & Transport",
+      "sicCode": "45112",
+      "keywords": [
+        "used",
+        "cars",
+        "car",
+        "sales"
+      ]
+    },
+    {
+      "id": "taxi",
+      "name": "Taxi",
+      "category": "Motor & Transport",
+      "sicCode": "49320",
+      "keywords": [
+        "minicab",
+        "cab",
+        "private",
+        "hire"
+      ]
+    },
+    {
+      "id": "courier",
+      "name": "Courier",
+      "category": "Motor & Transport",
+      "sicCode": "53202",
+      "keywords": [
+        "delivery",
+        "parcels"
+      ]
+    },
+    {
+      "id": "driving-instructor",
+      "name": "Driving Instructor",
+      "category": "Motor & Transport",
+      "sicCode": "85530",
+      "keywords": [
+        "driving",
+        "lessons",
+        "school"
+      ]
+    },
+    {
+      "id": "cafe",
+      "name": "Café",
+      "category": "Food & Drink",
+      "sicCode": "56102",
+      "keywords": [
+        "cafe",
+        "coffee",
+        "shop",
+        "tea",
+        "room"
+      ]
+    },
+    {
+      "id": "restaurant",
+      "name": "Restaurant",
+      "category": "Food & Drink",
+      "sicCode": "56101",
+      "keywords": [
+        "dining"
+      ]
+    },
+    {
+      "id": "takeaway",
+      "name": "Takeaway",
+      "category": "Food & Drink",
+      "sicCode": "56103",
+      "keywords": [
+        "fast",
+        "food",
+        "fish",
+        "and",
+        "chips",
+        "pizza"
+      ]
+    },
+    {
+      "id": "pub-and-bar",
+      "name": "Pub & Bar",
+      "category": "Food & Drink",
+      "sicCode": "56302",
+      "keywords": [
+        "pub",
+        "bar",
+        "inn"
+      ]
+    },
+    {
+      "id": "caterer",
+      "name": "Caterer",
+      "category": "Food & Drink",
+      "sicCode": "56210",
+      "keywords": [
+        "catering",
+        "events"
+      ]
+    },
+    {
+      "id": "bakery",
+      "name": "Bakery",
+      "category": "Food & Drink",
+      "sicCode": "47240",
+      "keywords": [
+        "baker",
+        "cakes",
+        "bread"
+      ]
+    },
+    {
+      "id": "butcher",
+      "name": "Butcher",
+      "category": "Food & Drink",
+      "sicCode": "47220",
+      "keywords": [
+        "meat"
+      ]
+    },
+    {
+      "id": "hairdresser",
+      "name": "Hairdresser",
+      "category": "Health & Beauty",
+      "sicCode": "96020",
+      "keywords": [
+        "hair",
+        "salon",
+        "stylist"
+      ]
+    },
+    {
+      "id": "barber",
+      "name": "Barber",
+      "category": "Health & Beauty",
+      "sicCode": "96020",
+      "keywords": [
+        "barbers",
+        "mens",
+        "haircut"
+      ]
+    },
+    {
+      "id": "beauty-salon",
+      "name": "Beauty Salon",
+      "category": "Health & Beauty",
+      "sicCode": "96020",
+      "keywords": [
+        "beautician",
+        "nails",
+        "lashes",
+        "brows",
+        "spa"
+      ]
+    },
+    {
+      "id": "dentist",
+      "name": "Dentist",
+      "category": "Health & Beauty",
+      "sicCode": "86230",
+      "keywords": [
+        "dental"
+      ]
+    },
+    {
+      "id": "doctor",
+      "name": "Doctor",
+      "category": "Health & Beauty",
+      "sicCode": "86210",
+      "keywords": [
+        "gp",
+        "surgery",
+        "clinic"
+      ]
+    },
+    {
+      "id": "pharmacy",
+      "name": "Pharmacy",
+      "category": "Health & Beauty",
+      "sicCode": "47730",
+      "keywords": [
+        "chemist",
+        "pharmacist"
+      ]
+    },
+    {
+      "id": "optician",
+      "name": "Optician",
+      "category": "Health & Beauty",
+      "sicCode": "47782",
+      "keywords": [
+        "optometrist",
+        "glasses",
+        "eye",
+        "test"
+      ]
+    },
+    {
+      "id": "physiotherapist",
+      "name": "Physiotherapist",
+      "category": "Health & Beauty",
+      "sicCode": "86900",
+      "keywords": [
+        "physio",
+        "sports",
+        "massage",
+        "osteopath",
+        "chiropractor"
+      ]
+    },
+    {
+      "id": "gym-and-fitness",
+      "name": "Gym & Fitness",
+      "category": "Health & Beauty",
+      "sicCode": "93130",
+      "keywords": [
+        "gym",
+        "personal",
+        "trainer",
+        "fitness"
+      ]
+    },
+    {
+      "id": "estate-agent",
+      "name": "Estate Agent",
+      "category": "Professional Services",
+      "sicCode": "68310",
+      "keywords": [
+        "property",
+        "sales"
+      ]
+    },
+    {
+      "id": "letting-agent",
+      "name": "Letting Agent",
+      "category": "Professional Services",
+      "sicCode": "68310",
+      "keywords": [
+        "lettings",
+        "rentals",
+        "property",
+        "management"
+      ]
+    },
+    {
+      "id": "solicitor",
+      "name": "Solicitor",
+      "category": "Professional Services",
+      "sicCode": "69102",
+      "keywords": [
+        "lawyer",
+        "legal",
+        "conveyancing"
+      ]
+    },
+    {
+      "id": "accountant",
+      "name": "Accountant",
+      "category": "Professional Services",
+      "sicCode": "69201",
+      "keywords": [
+        "bookkeeping",
+        "tax",
+        "accounts"
+      ]
+    },
+    {
+      "id": "architect",
+      "name": "Architect",
+      "category": "Professional Services",
+      "sicCode": "71111",
+      "keywords": [
+        "architecture",
+        "plans",
+        "planning"
+      ]
+    },
+    {
+      "id": "surveyor",
+      "name": "Surveyor",
+      "category": "Professional Services",
+      "sicCode": null,
+      "keywords": [
+        "building",
+        "survey",
+        "chartered",
+        "surveyor"
+      ]
+    },
+    {
+      "id": "financial-adviser",
+      "name": "Financial Adviser",
+      "category": "Professional Services",
+      "sicCode": null,
+      "keywords": [
+        "mortgage",
+        "broker",
+        "insurance",
+        "pensions"
+      ]
+    },
+    {
+      "id": "marketing-agency",
+      "name": "Marketing Agency",
+      "category": "Professional Services",
+      "sicCode": "73110",
+      "keywords": [
+        "advertising",
+        "design",
+        "branding"
+      ]
+    },
+    {
+      "id": "photographer",
+      "name": "Photographer",
+      "category": "Professional Services",
+      "sicCode": "74209",
+      "keywords": [
+        "photography",
+        "wedding",
+        "portrait"
+      ]
+    },
+    {
+      "id": "printer",
+      "name": "Printer",
+      "category": "Professional Services",
+      "sicCode": "18129",
+      "keywords": [
+        "printing",
+        "signs",
+        "leaflets"
+      ]
+    },
+    {
+      "id": "it-support",
+      "name": "IT Support",
+      "category": "Tech & Repairs",
+      "sicCode": "62020",
+      "keywords": [
+        "computer",
+        "it",
+        "services",
+        "tech",
+        "support"
+      ]
+    },
+    {
+      "id": "web-designer",
+      "name": "Web Designer",
+      "category": "Tech & Repairs",
+      "sicCode": null,
+      "keywords": [
+        "websites",
+        "web",
+        "development"
+      ]
+    },
+    {
+      "id": "computer-repair",
+      "name": "Computer Repair",
+      "category": "Tech & Repairs",
+      "sicCode": "95110",
+      "keywords": [
+        "laptop",
+        "pc",
+        "repair"
+      ]
+    },
+    {
+      "id": "phone-repair",
+      "name": "Phone Repair",
+      "category": "Tech & Repairs",
+      "sicCode": "95120",
+      "keywords": [
+        "mobile",
+        "phone",
+        "screen",
+        "repair"
+      ]
+    },
+    {
+      "id": "appliance-repair",
+      "name": "Appliance Repair",
+      "category": "Tech & Repairs",
+      "sicCode": "95220",
+      "keywords": [
+        "washing",
+        "machine",
+        "oven",
+        "fridge",
+        "repair"
+      ]
+    },
+    {
+      "id": "florist",
+      "name": "Florist",
+      "category": "Shops & Retail",
+      "sicCode": "47760",
+      "keywords": [
+        "flowers"
+      ]
+    },
+    {
+      "id": "shop",
+      "name": "Shop",
+      "category": "Shops & Retail",
+      "sicCode": null,
+      "keywords": [
+        "retail",
+        "store"
+      ]
+    },
+    {
+      "id": "dry-cleaner",
+      "name": "Dry Cleaner",
+      "category": "Shops & Retail",
+      "sicCode": "96010",
+      "keywords": [
+        "laundry",
+        "launderette"
+      ]
+    },
+    {
+      "id": "tailor-and-alterations",
+      "name": "Tailor & Alterations",
+      "category": "Shops & Retail",
+      "sicCode": "95290",
+      "keywords": [
+        "seamstress",
+        "alterations"
+      ]
+    },
+    {
+      "id": "vet",
+      "name": "Vet",
+      "category": "Pets & Animals",
+      "sicCode": "75000",
+      "keywords": [
+        "veterinary",
+        "surgery",
+        "animal"
+      ]
+    },
+    {
+      "id": "dog-groomer",
+      "name": "Dog Groomer",
+      "category": "Pets & Animals",
+      "sicCode": "96090",
+      "keywords": [
+        "pet",
+        "grooming"
+      ]
+    },
+    {
+      "id": "dog-walker-and-pet-sitter",
+      "name": "Dog Walker & Pet Sitter",
+      "category": "Pets & Animals",
+      "sicCode": "96090",
+      "keywords": [
+        "pet",
+        "sitting",
+        "dog",
+        "walking",
+        "boarding"
+      ]
+    },
+    {
+      "id": "childminder-and-nursery",
+      "name": "Childminder & Nursery",
+      "category": "Education & Childcare",
+      "sicCode": "88910",
+      "keywords": [
+        "nursery",
+        "creche",
+        "childcare",
+        "preschool"
+      ]
+    },
+    {
+      "id": "tutor",
+      "name": "Tutor",
+      "category": "Education & Childcare",
+      "sicCode": "85590",
+      "keywords": [
+        "tuition",
+        "lessons",
+        "teacher"
+      ]
+    },
+    {
+      "id": "hotel-and-bandb",
+      "name": "Hotel & B&B",
+      "category": "Other",
+      "sicCode": "55100",
+      "keywords": [
+        "hotel",
+        "bed",
+        "and",
+        "breakfast",
+        "guest",
+        "house",
+        "accommodation"
+      ]
+    },
+    {
+      "id": "funeral-director",
+      "name": "Funeral Director",
+      "category": "Other",
+      "sicCode": "96030",
+      "keywords": [
+        "funerals",
+        "undertaker"
+      ]
+    },
+    {
+      "id": "other",
+      "name": "Other",
+      "category": "Other",
+      "sicCode": null
+    }
+  ]
+}

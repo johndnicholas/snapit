@@ -1,0 +1,116 @@
+import { supabase } from '@/lib/supabase';
+
+export type Company = {
+  id: string;
+  displayName: string;
+  companyType: string | null;
+  website: string | null;
+  phone: string | null;
+  email: string | null;
+  description: string | null;
+};
+
+type CompanyRow = {
+  id: string;
+  display_name: string;
+  company_type: string | null;
+  website: string | null;
+  phone: string | null;
+  email: string | null;
+  description: string | null;
+};
+
+export type CompanyMember = {
+  userId: string;
+  email: string;
+  role: 'owner' | 'editor' | 'viewer';
+  grantedAt: string;
+};
+
+type CompanyMemberRow = {
+  user_id: string;
+  email: string;
+  role: CompanyMember['role'];
+  granted_at: string;
+};
+
+function toCompany(row: CompanyRow): Company {
+  return {
+    id: row.id,
+    displayName: row.display_name,
+    companyType: row.company_type,
+    website: row.website,
+    phone: row.phone,
+    email: row.email,
+    description: row.description,
+  };
+}
+
+function toMember(row: CompanyMemberRow): CompanyMember {
+  return {
+    userId: row.user_id,
+    email: row.email,
+    role: row.role,
+    grantedAt: row.granted_at,
+  };
+}
+
+export async function searchCompanies(query = ''): Promise<Company[]> {
+  const { data, error } = await supabase.rpc('search_companies', {
+    p_query: query.trim(),
+    p_limit: 50,
+  });
+  if (error) throw error;
+  return (data as CompanyRow[]).map(toCompany);
+}
+
+export async function getCompany(companyId: string): Promise<Company | null> {
+  const { data, error } = await supabase
+    .from('companies')
+    .select('id, display_name, company_type, website, phone, email, description')
+    .eq('id', companyId)
+    .maybeSingle()
+    .returns<CompanyRow>();
+  if (error) throw error;
+  return data ? toCompany(data) : null;
+}
+
+export async function listCompanyMembers(companyId: string): Promise<CompanyMember[]> {
+  const { data, error } = await supabase.rpc('get_company_members', {
+    p_company_id: companyId,
+  });
+  if (error) throw error;
+  return (data as CompanyMemberRow[]).map(toMember);
+}
+
+export async function shareCompany(
+  companyId: string,
+  email: string,
+  role: 'editor' | 'viewer' = 'viewer'
+) {
+  const { error } = await supabase.rpc('share_company', {
+    p_company_id: companyId,
+    p_email: email.trim(),
+    p_role: role,
+  });
+  if (error) throw error;
+}
+
+export async function revokeCompanyAccess(companyId: string, userId: string) {
+  const { error } = await supabase.rpc('revoke_company_access', {
+    p_company_id: companyId,
+    p_user_id: userId,
+  });
+  if (error) throw error;
+}
+
+/** Returns only this user's private snaps linked to the shared company. */
+export async function listMyCompanySnapIds(companyId: string): Promise<string[]> {
+  const { data, error } = await supabase
+    .from('snap_company_links')
+    .select('snap_id')
+    .eq('company_id', companyId)
+    .returns<{ snap_id: string }[]>();
+  if (error) throw error;
+  return data.map((row) => row.snap_id);
+}
