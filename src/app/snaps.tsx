@@ -1,17 +1,17 @@
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
-    FlatList,
+    Linking,
     Platform,
     Pressable,
     RefreshControl,
-    ScrollView,
+    SectionList,
     StyleSheet,
-    useWindowDimensions,
+    TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -19,7 +19,7 @@ import { FavouriteStar } from '@/components/favourite-star';
 import { SnapsMap } from '@/components/snaps-map';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { FontFamily, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { addSnapToAlbum, listAlbums, listAlbumSnapIds, type Album } from '@/lib/albums';
 import { useSession } from '@/lib/auth-context';
@@ -28,7 +28,6 @@ import {
     deleteSnap,
     extractSnapDetails,
     isExtractionRunning,
-    isExtractionStuck,
     listSnaps,
     setFavourite,
     uploadSnap,
@@ -36,47 +35,14 @@ import {
 } from '@/lib/snaps';
 import { supabase } from '@/lib/supabase';
 
-/** Grid columns for the available width: 3 on phones in portrait, more when wider. */
-function columnsFor(width: number) {
-  if (width >= 640) return 5;
-  if (width >= 460) return 4;
-  return 3;
-}
-const VIEW_MODE_KEY = 'snapit.snapsViewMode';
 const MAX_BATCH_SIZE = 5;
+const AVATAR_COLORS = ['#F7D0BD', '#CDE4D0', '#F6E2B8', '#C9E1F0', '#DEC9EA', '#F3C5CE'];
 
-type ViewMode = 'grid' | 'list' | 'map' | 'favourites';
-const VIEW_MODES: ViewMode[] = ['grid', 'list', 'map', 'favourites'];
-const VIEW_MODE_LABELS: Record<ViewMode, string> = {
-  grid: 'Grid',
-  list: 'List',
-  map: 'Map',
-  favourites: '★ Favourites',
-};
+type DirectoryTab = 'directory' | 'favourites' | 'map';
+type FilterMenu = 'trade' | 'area' | 'sort' | null;
+type SnapSection = { title: string; data: Snap[] };
 
-function loadViewMode(): ViewMode {
-  try {
-    const saved = globalThis.localStorage?.getItem(VIEW_MODE_KEY) as ViewMode | null;
-    return saved && VIEW_MODES.includes(saved) ? saved : 'grid';
-  } catch {
-    return 'grid';
-  }
-}
-
-function saveViewMode(mode: ViewMode) {
-  try {
-    globalThis.localStorage?.setItem(VIEW_MODE_KEY, mode);
-  } catch {
-    // Not critical if it can't be remembered.
-  }
-}
-
-function openSnap(snap: Snap) {
-  router.push(`/snap/${snap.id}` as Href);
-}
-const GAP = Spacing.one;
-
-/** Turns any thrown value (Error, Supabase error object, string) into readable text. */
+/** Turns any thrown value into readable text for the user. */
 function errorMessage(e: unknown): string {
   if (e instanceof Error) return e.message;
   if (e && typeof e === 'object') {
@@ -104,35 +70,127 @@ function confirm(title: string, message: string, action: string): Promise<boolea
   );
 }
 
+function openSnap(snap: Snap) {
+  router.push(`/snap/${snap.id}` as Href);
+}
+
+function companyInitials(name: string | null) {
+  const words = name?.trim().split(/\s+/).filter(Boolean) ?? [];
+  if (!words.length) return '?';
+  if (words.length > 1) return `${words[0][0]}${words[1][0]}`.toUpperCase();
+  return words[0].slice(0, 2).toUpperCase();
+}
+
+function avatarColor(name: string | null) {
+  const value = name ?? '?';
+  const score = [...value].reduce((total, character) => total + character.charCodeAt(0), 0);
+  return AVATAR_COLORS[score % AVATAR_COLORS.length];
+}
+
+function sectionTitle(snap: Snap) {
+  const first = snap.companyName?.trim().charAt(0).toUpperCase() ?? '';
+  return /^[A-Z]$/.test(first) ? first : '#';
+}
+
+function snapSearchText(snap: Snap) {
+  return [
+    snap.companyName,
+    snap.companyType,
+    snap.companyPhone,
+    snap.companyEmail,
+    snap.companyWebsite,
+    snap.description,
+    snap.notes,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLocaleLowerCase();
+}
+
+function displayCompanyName(snap: Snap) {
+  if (snap.companyName) return snap.companyName;
+  return isExtractionRunning(snap) ? 'Reading…' : 'Unknown company';
+}
+
+function SnapRow({
+  snap,
+  onOpen,
+  onToggleFavourite,
+  onCall,
+  onDelete,
+}: {
+  snap: Snap;
+  onOpen: () => void;
+  onToggleFavourite: () => void;
+  onCall: () => void;
+  onDelete: () => void;
+}) {
+  const theme = useTheme();
+  const phone = snap.companyPhone?.trim();
+  const area = snap.location ? 'Located' : 'Area not set';
+
+  return (
+    <Pressable
+      onPress={onOpen}
+      onLongPress={onDelete}
+      delayLongPress={400}
+      accessibilityRole="button"
+      accessibilityLabel={`Open ${displayCompanyName(snap)}`}
+      style={({ pressed }) => [styles.snapRow, pressed && { backgroundColor: theme.backgroundElement }]}>
+      <ThemedView style={[styles.avatar, { backgroundColor: avatarColor(snap.companyName) }]}>
+        <ThemedText style={styles.avatarText}>{companyInitials(snap.companyName)}</ThemedText>
+      </ThemedView>
+
+      <ThemedView style={styles.snapDetails}>
+        <ThemedText type="smallBold" numberOfLines={1}>
+          {displayCompanyName(snap)}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+          {[snap.companyType || 'Trade not set', area].join(' · ')}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+          {phone || 'No phone number'}
+        </ThemedText>
+      </ThemedView>
+
+      <FavouriteStar isFavourite={snap.isFavourite} onToggle={onToggleFavourite} size={27} style={styles.rowStar} />
+      <Pressable
+        onPress={onCall}
+        disabled={!phone}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel={phone ? `Call ${displayCompanyName(snap)}` : 'No phone number available'}
+        style={({ pressed }) => [
+          styles.callButton,
+          { backgroundColor: theme.accentSoft, opacity: !phone ? 0.35 : pressed ? 0.65 : 1 },
+        ]}>
+        <ThemedText style={[styles.callIcon, { color: theme.highlight }]}>☎</ThemedText>
+      </Pressable>
+    </Pressable>
+  );
+}
+
 export default function SnapsScreen() {
   const theme = useTheme();
   const { session } = useSession();
   const userId = session?.user.id;
-  const { width, height } = useWindowDimensions();
-  const isLandscape = width > height;
+  const { album: albumParam } = useLocalSearchParams<{ album?: string }>();
 
   const [snaps, setSnaps] = useState<Snap[]>([]);
+  const [albums, setAlbums] = useState<Album[]>([]);
+  const [albumFilter, setAlbumFilter] = useState<string | null>(albumParam ?? null);
+  const [albumSnapIds, setAlbumSnapIds] = useState<Set<string> | null>(null);
+  const [query, setQuery] = useState('');
+  const [tradeFilter, setTradeFilter] = useState<string | null>(null);
+  const [locationOnly, setLocationOnly] = useState(false);
+  const [sortAscending, setSortAscending] = useState(true);
+  const [filterMenu, setFilterMenu] = useState<FilterMenu>(null);
+  const [activeTab, setActiveTab] = useState<DirectoryTab>('directory');
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<{ current: number; total: number } | null>(null);
   const [isSigningOut, setIsSigningOut] = useState(false);
-  const [viewMode, setViewMode] = useState<ViewMode>(loadViewMode);
-
-  const changeViewMode = (mode: ViewMode) => {
-    setViewMode(mode);
-    saveViewMode(mode);
-  };
-
-  const contentWidth = Math.min(width, MaxContentWidth) - Spacing.four * 2;
-  const columns = columnsFor(contentWidth);
-  const tileSize = (contentWidth - GAP * (columns - 1)) / columns;
-
-  // Album filter: null shows every snap. Can be preset with /snaps?album=<id>.
-  const { album: albumParam } = useLocalSearchParams<{ album?: string }>();
-  const [albums, setAlbums] = useState<Album[]>([]);
-  const [albumFilter, setAlbumFilter] = useState<string | null>(albumParam ?? null);
-  const [albumSnapIds, setAlbumSnapIds] = useState<Set<string> | null>(null);
 
   useEffect(() => {
     if (albumParam) {
@@ -152,20 +210,18 @@ export default function SnapsScreen() {
       setSnaps(allSnaps);
       setAlbums(allAlbums);
       setAlbumSnapIds(inAlbum ? new Set(inAlbum) : null);
-      // The album may have been deleted elsewhere.
-      if (albumFilter && !allAlbums.some((a) => a.id === albumFilter)) setAlbumFilter(null);
+      if (albumFilter && !allAlbums.some((album) => album.id === albumFilter)) setAlbumFilter(null);
     } catch (e) {
       showError('Could not load snaps', errorMessage(e));
     }
   }, [albumFilter]);
 
-  const currentAlbum = albums.find((a) => a.id === albumFilter) ?? null;
+  const currentAlbum = albums.find((album) => album.id === albumFilter) ?? null;
 
-  /** Stars or unstars a snap straight away, undoing the change if saving fails. */
   const toggleFavourite = async (snap: Snap) => {
     const next = !snap.isFavourite;
     const apply = (value: boolean) =>
-      setSnaps((current) => current.map((s) => (s.id === snap.id ? { ...s, isFavourite: value } : s)));
+      setSnaps((current) => current.map((item) => (item.id === snap.id ? { ...item, isFavourite: value } : item)));
     apply(next);
     try {
       await setFavourite(snap.id, next);
@@ -174,13 +230,50 @@ export default function SnapsScreen() {
       showError('Could not update favourite', errorMessage(e));
     }
   };
-  const visibleSnaps = useMemo(
-    () => (albumSnapIds ? snaps.filter((s) => albumSnapIds.has(s.id)) : snaps),
-    [snaps, albumSnapIds]
-  );
-  const favouriteSnaps = useMemo(() => visibleSnaps.filter((s) => s.isFavourite), [visibleSnaps]);
 
-  // Reload whenever the screen comes back into view (e.g. after editing a snap).
+  const tradeOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          snaps
+            .map((snap) => snap.companyType?.trim())
+            .filter((trade): trade is string => !!trade)
+        )
+      ).sort((a, b) => a.localeCompare(b)),
+    [snaps]
+  );
+
+  const filteredSnaps = useMemo(() => {
+    const normalizedQuery = query.trim().toLocaleLowerCase();
+    const filtered = snaps
+      .filter((snap) => !albumSnapIds || albumSnapIds.has(snap.id))
+      .filter((snap) => !normalizedQuery || snapSearchText(snap).includes(normalizedQuery))
+      .filter((snap) => !tradeFilter || snap.companyType?.trim() === tradeFilter)
+      .filter((snap) => !locationOnly || !!snap.location)
+      .filter((snap) => activeTab !== 'favourites' || snap.isFavourite)
+      .slice();
+
+    filtered.sort((a, b) => {
+      const first = displayCompanyName(a).toLocaleLowerCase();
+      const second = displayCompanyName(b).toLocaleLowerCase();
+      return sortAscending ? first.localeCompare(second) : second.localeCompare(first);
+    });
+    return filtered;
+  }, [activeTab, albumSnapIds, locationOnly, query, snaps, sortAscending, tradeFilter]);
+
+  const sections = useMemo<SnapSection[]>(() => {
+    const grouped = new Map<string, Snap[]>();
+    for (const snap of filteredSnaps) {
+      const title = sectionTitle(snap);
+      const group = grouped.get(title) ?? [];
+      group.push(snap);
+      grouped.set(title, group);
+    }
+    return [...grouped.entries()]
+      .sort(([first], [second]) => (first === '#' ? 1 : second === '#' ? -1 : first.localeCompare(second)))
+      .map(([title, data]) => ({ title, data }));
+  }, [filteredSnaps]);
+
   useFocusEffect(
     useCallback(() => {
       loadSnaps().finally(() => setIsLoading(false));
@@ -207,7 +300,7 @@ export default function SnapsScreen() {
     const options: ImagePicker.ImagePickerOptions = {
       mediaTypes: ['images'],
       quality: 0.8,
-      exif: true, // includes GPS, when the photo has it
+      exif: true,
       allowsMultipleSelection: source === 'library',
       selectionLimit: source === 'library' ? MAX_BATCH_SIZE : 1,
     };
@@ -225,7 +318,6 @@ export default function SnapsScreen() {
 
     if (result.canceled || !result.assets.length) return;
 
-    // Keep the limit enforced even if a platform picker returns more than requested.
     const assets = result.assets.slice(0, MAX_BATCH_SIZE);
     const targetAlbumId = albumFilter;
     const uploadedSnapIds: string[] = [];
@@ -245,14 +337,12 @@ export default function SnapsScreen() {
             asset.mimeType ?? undefined,
             locationFromExif(asset.exif)
           );
-          const snapId = uploadResult.snapId;
-          uploadedSnapIds.push(snapId);
-          if (uploadResult.needsExtraction) snapIdsNeedingExtraction.push(snapId);
+          uploadedSnapIds.push(uploadResult.snapId);
+          if (uploadResult.needsExtraction) snapIdsNeedingExtraction.push(uploadResult.snapId);
 
-          // A failed album link should not prevent the snap from being processed.
           if (targetAlbumId) {
             try {
-              await addSnapToAlbum(snapId, targetAlbumId);
+              await addSnapToAlbum(uploadResult.snapId, targetAlbumId);
             } catch (e) {
               albumErrors.push(errorMessage(e));
             }
@@ -273,28 +363,24 @@ export default function SnapsScreen() {
       return;
     }
 
-    // Mark every successful upload as processing before extraction starts in the background.
     const processingStartedAt = new Date().toISOString();
     const snapIdsToProcess = [...new Set(snapIdsNeedingExtraction)];
     const uploadedIds = new Set(snapIdsToProcess);
     if (snapIdsToProcess.length) {
       setSnaps((current) =>
-      current.map((snap) =>
-        uploadedIds.has(snap.id)
-          ? { ...snap, extractionStatus: 'processing', updatedAt: processingStartedAt }
-          : snap
-      )
-    );
+        current.map((snap) =>
+          uploadedIds.has(snap.id)
+            ? { ...snap, extractionStatus: 'processing', updatedAt: processingStartedAt }
+            : snap
+        )
+      );
+    }
 
-    // Read all successful uploads independently so one extraction failure does not stop the batch.
     void Promise.allSettled(
       snapIdsToProcess.map((snapId) =>
-        extractSnapDetails(snapId).catch((e) =>
-          console.warn('Could not read snap details', errorMessage(e))
-        )
+        extractSnapDetails(snapId).catch((e) => console.warn('Could not read snap details', errorMessage(e)))
       )
     ).then(() => loadSnaps());
-    }
 
     if (uploadErrors.length || albumErrors.length) {
       const summary = [`${uploadedSnapIds.length} of ${assets.length} photos uploaded.`];
@@ -315,9 +401,18 @@ export default function SnapsScreen() {
     if (!ok) return;
     try {
       await deleteSnap(snap);
-      setSnaps((current) => current.filter((s) => s.id !== snap.id));
+      setSnaps((current) => current.filter((item) => item.id !== snap.id));
     } catch (e) {
       showError('Could not delete snap', errorMessage(e));
+    }
+  };
+
+  const handleCall = async (snap: Snap) => {
+    if (!snap.companyPhone) return;
+    try {
+      await Linking.openURL(`tel:${snap.companyPhone}`);
+    } catch (e) {
+      showError('Could not start call', errorMessage(e));
     }
   };
 
@@ -326,340 +421,258 @@ export default function SnapsScreen() {
     const { error } = await supabase.auth.signOut();
     setIsSigningOut(false);
     if (error) showError('Sign out failed', error.message);
-    // On success the root layout redirects back to the login screen.
   };
 
-  const emptyState = currentAlbum ? (
-    <ThemedView type="backgroundElement" style={styles.emptyState}>
-      <ThemedText type="smallBold">No snaps in “{currentAlbum.name}” yet</ThemedText>
-      <ThemedText type="small" themeColor="textSecondary" style={styles.centered}>
-        Photos you add while this album is selected go into it. You can also add existing snaps
-        from their details screen.
-      </ThemedText>
-    </ThemedView>
-  ) : (
-    <ThemedView type="backgroundElement" style={styles.emptyState}>
-      <ThemedText type="smallBold">No snaps yet</ThemedText>
-      <ThemedText type="small" themeColor="textSecondary" style={styles.centered}>
-        Take or choose a photo to add your first snap.
-      </ThemedText>
-    </ThemedView>
-  );
-
-  const favouritesEmptyState = (
-    <ThemedView type="backgroundElement" style={styles.emptyState}>
+  const emptyState = (
+    <ThemedView style={styles.emptyState}>
       <ThemedText type="smallBold">
-        {currentAlbum ? `No favourites in “${currentAlbum.name}”` : 'No favourites yet'}
+        {activeTab === 'favourites'
+          ? currentAlbum
+            ? `No favourites in “${currentAlbum.name}”`
+            : 'No favourites yet'
+          : currentAlbum
+            ? `No snaps in “${currentAlbum.name}” yet`
+            : query.trim() || tradeFilter || locationOnly
+              ? 'No matching snaps'
+              : 'No snaps yet'}
       </ThemedText>
       <ThemedText type="small" themeColor="textSecondary" style={styles.centered}>
-        Tap the ☆ on any snap to add it to your favourites.
+        {activeTab === 'favourites'
+          ? 'Tap the star on any snap to add it to your favourites.'
+          : query.trim() || tradeFilter || locationOnly
+            ? 'Try changing your search or filters.'
+            : 'Take or choose a photo to add your first snap.'}
       </ThemedText>
     </ThemedView>
   );
 
-  const chip = (key: string, label: string, selected: boolean, onPress: () => void) => (
+  const filterButton = (label: string, selected: boolean, onPress: () => void) => (
     <Pressable
-      key={key}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      style={({ pressed }) => [
-        styles.albumChip,
-        {
-          backgroundColor: selected ? theme.primary : theme.backgroundElement,
-          opacity: pressed ? 0.7 : 1,
-        },
-      ]}>
-      <ThemedText type="small" style={{ color: selected ? theme.onPrimary : theme.text }}>
+      style={({ pressed }) => [styles.filterButton, { opacity: pressed ? 0.65 : 1 }]}>
+      <ThemedText numberOfLines={1} style={styles.filterLabel}>
         {label}
       </ThemedText>
+      <ThemedText style={styles.filterChevron}>⌄</ThemedText>
     </Pressable>
   );
 
-  /** The table used by the List and Favourites views. */
-  const renderList = (key: string, data: Snap[], empty: ReactElement) => (
-    <FlatList
-      key={key}
-      data={data}
-      keyExtractor={(item) => item.id}
-      contentContainerStyle={!data.length && styles.centerFill}
-      refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />}
-      ListEmptyComponent={empty}
-      stickyHeaderIndices={data.length ? [0] : undefined}
-      ListHeaderComponent={
-        data.length ? (
-          <ThemedView style={[styles.listRow, styles.listHeader, { borderColor: theme.backgroundSelected }]}>
-            <ThemedText type="smallBold" themeColor="textSecondary" style={styles.colName}>
-              Company
-            </ThemedText>
-            <ThemedText type="smallBold" themeColor="textSecondary" style={styles.colType}>
-              Type
-            </ThemedText>
-            <ThemedText type="smallBold" themeColor="textSecondary" style={styles.colPhone}>
-              Phone
-            </ThemedText>
-            <ThemedView style={styles.colStar} />
-            <ThemedView style={styles.chevron} />
-          </ThemedView>
-        ) : undefined
-      }
-      renderItem={({ item }) => {
-        const reading = isExtractionRunning(item);
-        return (
-          <Pressable
-            onPress={() => openSnap(item)}
-            onLongPress={() => handleDelete(item)}
-            delayLongPress={400}
-            accessibilityRole="button"
-            accessibilityLabel={`Open ${item.companyName ?? 'snap'}`}
-            style={({ pressed }) => [
-              styles.listRow,
-              { borderColor: theme.backgroundSelected },
-              pressed && { backgroundColor: theme.backgroundElement },
-            ]}>
-            <ThemedView style={styles.colName}>
-              <ThemedText
-                type="small"
-                themeColor={item.companyName ? 'text' : 'textSecondary'}
-                numberOfLines={1}>
-                {item.companyName ?? (reading ? 'Reading…' : 'Unknown company')}
-              </ThemedText>
-            </ThemedView>
-            <ThemedText
-              type="small"
-              themeColor={item.companyType ? 'text' : 'textSecondary'}
-              numberOfLines={1}
-              style={styles.colType}>
-              {item.companyType ?? '—'}
-            </ThemedText>
-            <ThemedText
-              type="small"
-              themeColor={item.companyPhone ? 'text' : 'textSecondary'}
-              numberOfLines={1}
-              style={styles.colPhone}>
-              {item.companyPhone ?? '—'}
-            </ThemedText>
-            <FavouriteStar
-              isFavourite={item.isFavourite}
-              onToggle={() => toggleFavourite(item)}
-              size={18}
-              style={styles.colStar}
-            />
-            <ThemedText type="small" themeColor="textSecondary" style={styles.chevron}>
-              ›
-            </ThemedText>
-          </Pressable>
-        );
-      }}
-    />
-  );
-
-  const buttonStyle = (disabled: boolean) =>
-    ({ pressed }: { pressed: boolean }) => [
-      styles.button,
-      { backgroundColor: theme.primary, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 },
-    ];
+  const closeMenu = () => setFilterMenu(null);
+  const menuOptions =
+    filterMenu === 'trade'
+      ? ['All trades', ...tradeOptions]
+      : filterMenu === 'area'
+        ? ['All areas', 'Located only']
+        : ['A–Z', 'Z–A'];
 
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <ThemedView style={styles.header}>
-          <ThemedView style={styles.headerText}>
-            <ThemedText type="subtitle">Snaps</ThemedText>
-            {!isLandscape && (
-              <ThemedText type="small" themeColor="textSecondary">
-                Signed in as {session?.user.email}
-              </ThemedText>
-            )}
+          <ThemedView style={styles.brandRow}>
+            <Image source={require('@/assets/snapit.png')} style={styles.brandMark} contentFit="contain" />
+            <ThemedText style={styles.brandName}>Snapit</ThemedText>
           </ThemedView>
-          <ThemedView style={styles.headerActions}>
-            <Pressable onPress={() => router.push('/companies' as Href)} hitSlop={8}>
-              <ThemedText type="smallBold" themeColor="textSecondary">
-                Companies
-              </ThemedText>
-            </Pressable>
-            <Pressable onPress={handleSignOut} disabled={isSigningOut} hitSlop={8}>
-              <ThemedText type="smallBold" themeColor="textSecondary">
-                {isSigningOut ? 'Signing out…' : 'Sign out'}
-              </ThemedText>
-            </Pressable>
-          </ThemedView>
-        </ThemedView>
-
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.albumBar}
-          contentContainerStyle={styles.albumBarContent}>
-          {chip('all', 'All snaps', !albumFilter, () => setAlbumFilter(null))}
-          {albums.map((a) =>
-            chip(a.id, `${a.name} · ${a.snapCount}`, a.id === albumFilter, () => setAlbumFilter(a.id))
-          )}
           <Pressable
-            onPress={() => router.push('/albums' as Href)}
+            onPress={handleSignOut}
+            disabled={isSigningOut}
             accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.albumChip,
-              styles.albumChipOutline,
-              { borderColor: theme.backgroundSelected, opacity: pressed ? 0.7 : 1 },
-            ]}>
-            <ThemedText type="small" themeColor="textSecondary">
-              {albums.length ? 'Manage albums' : '+ New album'}
+            accessibilityLabel="Sign out"
+            style={({ pressed }) => [styles.userBadge, { opacity: isSigningOut ? 0.45 : pressed ? 0.7 : 1 }]}>
+            <ThemedText type="smallBold">
+              {(session?.user.email?.trim().charAt(0) || 'S').toUpperCase()}
             </ThemedText>
           </Pressable>
-        </ScrollView>
-        {currentAlbum?.description && (
-          <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
-            {currentAlbum.description}
+        </ThemedView>
+
+        <ThemedView style={styles.titleRow}>
+          <ThemedText type="title" style={styles.pageTitle}>
+            My snaps
           </ThemedText>
+          <Pressable
+            onPress={() => void addSnap(Platform.OS === 'web' ? 'library' : 'camera')}
+            disabled={isUploading}
+            accessibilityRole="button"
+            accessibilityLabel="Add snap"
+            style={({ pressed }) => [
+              styles.addButton,
+              { backgroundColor: theme.highlight, opacity: isUploading ? 0.45 : pressed ? 0.7 : 1 },
+            ]}>
+            <ThemedText style={[styles.addIcon, { color: theme.onPrimary }]}>+</ThemedText>
+          </Pressable>
+        </ThemedView>
+
+        <ThemedView style={[styles.searchBox, { backgroundColor: theme.backgroundElement }]}>
+          <ThemedText style={styles.searchIcon} themeColor="textSecondary">
+            ⌕
+          </ThemedText>
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search company, trade or area"
+            placeholderTextColor={theme.textSecondary}
+            returnKeyType="search"
+            autoCapitalize="none"
+            autoCorrect={false}
+            style={[styles.searchInput, { color: theme.text }]}
+          />
+        </ThemedView>
+
+        <ThemedView style={styles.filterRow}>
+          {filterButton(tradeFilter ?? 'All trades', filterMenu === 'trade' || !!tradeFilter, () =>
+            setFilterMenu(filterMenu === 'trade' ? null : 'trade')
+          )}
+          {filterButton(locationOnly ? 'Located only' : 'All areas', filterMenu === 'area' || locationOnly, () =>
+            setFilterMenu(filterMenu === 'area' ? null : 'area')
+          )}
+          {filterButton(sortAscending ? 'A–Z' : 'Z–A', filterMenu === 'sort' || !sortAscending, () =>
+            setFilterMenu(filterMenu === 'sort' ? null : 'sort')
+          )}
+        </ThemedView>
+
+        {filterMenu && (
+          <ThemedView type="backgroundElement" style={styles.filterMenu}>
+            {menuOptions.map((option) => {
+              const selected =
+                filterMenu === 'trade'
+                  ? (tradeFilter ?? 'All trades') === option
+                  : filterMenu === 'area'
+                    ? (locationOnly ? 'Located only' : 'All areas') === option
+                    : (sortAscending ? 'A–Z' : 'Z–A') === option;
+              return (
+                <Pressable
+                  key={option}
+                  onPress={() => {
+                    if (filterMenu === 'trade') setTradeFilter(option === 'All trades' ? null : option);
+                    if (filterMenu === 'area') setLocationOnly(option === 'Located only');
+                    if (filterMenu === 'sort') setSortAscending(option === 'A–Z');
+                    closeMenu();
+                  }}
+                  style={({ pressed }) => [styles.filterOption, pressed && { backgroundColor: theme.backgroundSelected }]}>
+                  <ThemedText type={selected ? 'smallBold' : 'small'}>{option}</ThemedText>
+                  {selected && <ThemedText style={{ color: theme.highlight }}>✓</ThemedText>}
+                </Pressable>
+              );
+            })}
+          </ThemedView>
         )}
 
-        <ThemedView type="backgroundElement" style={styles.viewSwitch}>
-          {VIEW_MODES.map((mode) => {
-            const selected = viewMode === mode;
-            return (
-              <Pressable
-                key={mode}
-                onPress={() => changeViewMode(mode)}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                style={[
-                  styles.viewSwitchOption,
-                  selected && { backgroundColor: theme.primary },
-                ]}>
-                <ThemedText
-                  type="smallBold"
-                  themeColor={selected ? 'onPrimary' : 'textSecondary'}>
-                  {VIEW_MODE_LABELS[mode]}
-                </ThemedText>
-              </Pressable>
-            );
-          })}
-        </ThemedView>
+        {currentAlbum && (
+          <Pressable
+            onPress={() => setAlbumFilter(null)}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.albumContext, { opacity: pressed ? 0.65 : 1 }]}>
+            <ThemedText type="smallBold" themeColor="accent">
+              Album · {currentAlbum.name}
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              Clear
+            </ThemedText>
+          </Pressable>
+        )}
 
         {isLoading ? (
           <ThemedView style={styles.centerFill}>
             <ActivityIndicator color={theme.textSecondary} />
           </ThemedView>
+        ) : activeTab === 'map' ? (
+          <ThemedView style={styles.mapContainer}>
+            <SnapsMap snaps={filteredSnaps} onOpenSnap={openSnap} />
+          </ThemedView>
         ) : (
-          viewMode === 'map' ? (
-            <SnapsMap snaps={visibleSnaps} onOpenSnap={openSnap} />
-          ) : viewMode === 'grid' ? (
-            <FlatList
-              // numColumns can't change on the fly, so remount when it does.
-              key={`grid-${columns}`}
-              data={visibleSnaps}
-              keyExtractor={(item) => item.id}
-              numColumns={columns}
-              columnWrapperStyle={{ gap: GAP }}
-              contentContainerStyle={[styles.grid, !visibleSnaps.length && styles.centerFill]}
-              refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />}
-              ListEmptyComponent={emptyState}
-              renderItem={({ item }) => (
-                <Pressable
-                  onPress={() => openSnap(item)}
-                  onLongPress={() => handleDelete(item)}
-                  delayLongPress={400}>
-                  <Image
-                    source={item.url ? { uri: item.url } : undefined}
-                    style={[
-                      styles.tile,
-                      { width: tileSize, height: tileSize, backgroundColor: theme.backgroundElement },
-                    ]}
-                    contentFit="cover"
-                    transition={150}
-                    recyclingKey={item.id}
-                  />
-                  <FavouriteStar
-                    isFavourite={item.isFavourite}
-                    onToggle={() => toggleFavourite(item)}
-                    size={20}
-                    onImage
-                    style={styles.tileStar}
-                  />
-                  {isExtractionRunning(item) && (
-                    <ThemedView style={styles.tileBadge}>
-                      <ActivityIndicator size="small" color="#ffffff" />
-                      <ThemedText type="small" style={styles.tileBadgeText}>
-                        Reading…
-                      </ThemedText>
-                    </ThemedView>
-                  )}
-                  {(item.extractionStatus === 'failed' || isExtractionStuck(item)) && (
-                    <ThemedView style={styles.tileBadge}>
-                      <ThemedText type="small" style={styles.tileBadgeText}>
-                        Couldn’t read
-                      </ThemedText>
-                    </ThemedView>
-                  )}
-                  {item.extractionStatus === 'done' && (item.companyName || item.companyType) && (
-                    <ThemedView style={[styles.tileBadge, styles.tileBadgeColumn]}>
-                      {item.companyName && (
-                        <ThemedText type="small" style={styles.tileBadgeText} numberOfLines={1}>
-                          {item.companyName}
-                        </ThemedText>
-                      )}
-                      {item.companyType && (
-                        <ThemedText type="small" style={styles.tileBadgeSubtext} numberOfLines={1}>
-                          {item.companyType}
-                        </ThemedText>
-                      )}
-                    </ThemedView>
-                  )}
-                </Pressable>
-              )}
-            />
-          ) : (
-            viewMode === 'favourites' ? (
-              renderList('favourites', favouriteSnaps, favouritesEmptyState)
-            ) : (
-              renderList('list', visibleSnaps, emptyState)
-            )
-          )
-        )}
-
-        {!isLandscape &&
-          !!(viewMode === 'favourites' ? favouriteSnaps : visibleSnaps).length &&
-          viewMode !== 'map' && (
-          <ThemedText type="small" themeColor="textSecondary" style={styles.centered}>
-            {viewMode === 'grid' ? 'Tap a snap' : 'Tap a row'} to see its details, ☆ to favourite.
-            Press and hold to delete.
-          </ThemedText>
-        )}
-
-        <ThemedView style={styles.actions}>
-          {Platform.OS !== 'web' && (
-            <Pressable
-              style={({ pressed }) => [{ flex: 1 }, ...buttonStyle(isUploading)({ pressed })]}
-              onPress={() => addSnap('camera')}
-              disabled={isUploading}>
-              <ThemedText style={[styles.buttonText, { color: theme.onPrimary }]}>
-                Take photo
-              </ThemedText>
-            </Pressable>
-          )}
-          <Pressable
-            style={({ pressed }) => [{ flex: 1 }, ...buttonStyle(isUploading)({ pressed })]}
-            onPress={() => addSnap('library')}
-            disabled={isUploading}>
-            {isUploading ? (
-              <>
-                <ActivityIndicator color={theme.onPrimary} />
-                <ThemedText style={[styles.buttonText, { color: theme.onPrimary }]}>
-                  {uploadProgress
-                    ? `Uploading ${uploadProgress.current} of ${uploadProgress.total}…`
-                    : 'Uploading…'}
-                </ThemedText>
-              </>
-            ) : (
-              <ThemedText style={[styles.buttonText, { color: theme.onPrimary }]}>
-                Choose photos
-              </ThemedText>
+          <SectionList
+            sections={sections}
+            keyExtractor={(item) => item.id}
+            style={styles.list}
+            contentContainerStyle={!sections.length ? styles.centerFill : styles.listContent}
+            refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />}
+            stickySectionHeadersEnabled={false}
+            ListEmptyComponent={emptyState}
+            renderSectionHeader={({ section }) => (
+              <ThemedView type="backgroundElement" style={styles.sectionHeader}>
+                <ThemedText type="smallBold">{section.title}</ThemedText>
+              </ThemedView>
             )}
+            renderItem={({ item }) => (
+              <SnapRow
+                snap={item}
+                onOpen={() => openSnap(item)}
+                onToggleFavourite={() => void toggleFavourite(item)}
+                onCall={() => void handleCall(item)}
+                onDelete={() => void handleDelete(item)}
+              />
+            )}
+          />
+        )}
+
+        <ThemedView style={styles.bottomBar}>
+          <BottomTab
+            icon="▤"
+            label="Directory"
+            selected={activeTab === 'directory'}
+            onPress={() => setActiveTab('directory')}
+          />
+          <BottomTab
+            icon="☆"
+            label="Favourites"
+            selected={activeTab === 'favourites'}
+            onPress={() => setActiveTab('favourites')}
+          />
+          <Pressable
+            onPress={() => void addSnap(Platform.OS === 'web' ? 'library' : 'camera')}
+            disabled={isUploading}
+            accessibilityRole="button"
+            accessibilityLabel="Scan van"
+            style={({ pressed }) => [
+              styles.scanButton,
+              { backgroundColor: theme.highlight, opacity: isUploading ? 0.45 : pressed ? 0.7 : 1 },
+            ]}>
+            <ThemedText style={[styles.scanIcon, { color: theme.onPrimary }]}>◎</ThemedText>
+            <ThemedText type="smallBold" style={{ color: theme.onPrimary }}>
+              {isUploading && uploadProgress ? `${uploadProgress.current}/${uploadProgress.total}` : 'Scan snap'}
+            </ThemedText>
           </Pressable>
+          <BottomTab
+            icon="⌖"
+            label="Map"
+            selected={activeTab === 'map'}
+            onPress={() => setActiveTab('map')}
+          />
         </ThemedView>
       </SafeAreaView>
     </ThemedView>
+  );
+}
+
+function BottomTab({
+  icon,
+  label,
+  selected,
+  onPress,
+}: {
+  icon: string;
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      style={({ pressed }) => [styles.bottomTab, { opacity: pressed ? 0.65 : 1 }]}>
+      <ThemedText style={[styles.bottomTabIcon, { color: selected ? theme.highlight : theme.textSecondary }]}>
+        {icon}
+      </ThemedText>
+      <ThemedText
+        type="smallBold"
+        style={[styles.bottomTabLabel, { color: selected ? theme.highlight : theme.textSecondary }]}>
+        {label}
+      </ThemedText>
+    </Pressable>
   );
 }
 
@@ -671,124 +684,185 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
+    width: '100%',
     maxWidth: MaxContentWidth,
     paddingHorizontal: Spacing.four,
-    paddingBottom: Spacing.three,
-    gap: Spacing.three,
   },
   header: {
-    paddingTop: Spacing.four,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: Spacing.three,
-  },
-  headerText: {
-    flex: 1,
-    gap: Spacing.one,
-  },
-  headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.three,
+    justifyContent: 'space-between',
+    paddingTop: Spacing.one,
   },
-  albumBar: {
-    flexGrow: 0,
-    marginHorizontal: -Spacing.four,
-  },
-  albumBarContent: {
-    gap: Spacing.two,
-    paddingHorizontal: Spacing.four,
-  },
-  albumChip: {
-    borderRadius: 999,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.one + Spacing.half,
-  },
-  albumChipOutline: {
-    borderWidth: 1,
-    borderStyle: 'dashed',
-  },
-  viewSwitch: {
+  brandRow: {
     flexDirection: 'row',
-    alignSelf: 'flex-start',
-    borderRadius: 12,
-    padding: Spacing.half,
+    alignItems: 'center',
+    gap: Spacing.one,
   },
-  viewSwitchOption: {
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.one + Spacing.half,
+  brandMark: {
+    width: 38,
+    height: 38,
     borderRadius: 10,
   },
-  listRow: {
+  brandName: {
+    fontFamily: FontFamily.bold,
+    fontSize: 25,
+    letterSpacing: -0.8,
+  },
+  userBadge: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FBE6D7',
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: Spacing.four,
+    marginBottom: Spacing.two,
+  },
+  pageTitle: {
+    fontSize: 42,
+    lineHeight: 48,
+    letterSpacing: -1.8,
+  },
+  addButton: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addIcon: {
+    fontFamily: FontFamily.regular,
+    fontSize: 42,
+    lineHeight: 48,
+    marginTop: -2,
+  },
+  searchBox: {
+    height: 48,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.three,
+  },
+  searchIcon: {
+    fontSize: 29,
+    lineHeight: 30,
+    marginRight: Spacing.one,
+    transform: [{ rotate: '-20deg' }],
+  },
+  searchInput: {
+    flex: 1,
+    paddingVertical: 0,
+    fontFamily: FontFamily.regular,
+    fontSize: 17,
+  },
+  filterRow: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+    marginTop: Spacing.two + Spacing.one,
+  },
+  filterButton: {
+    flex: 1,
+    height: 43,
+    borderWidth: 1,
+    borderColor: '#BDB8B5',
+    borderRadius: 9,
+    paddingHorizontal: Spacing.two,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  filterLabel: {
+    flexShrink: 1,
+    fontSize: 15,
+  },
+  filterChevron: {
+    fontSize: 23,
+    lineHeight: 18,
+    marginLeft: Spacing.one,
+  },
+  filterMenu: {
+    borderRadius: 10,
+    marginTop: Spacing.one,
+    overflow: 'hidden',
+  },
+  filterOption: {
+    minHeight: 40,
+    paddingHorizontal: Spacing.three,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#D9D0CA',
+  },
+  albumContext: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: Spacing.one,
+  },
+  list: {
+    flex: 1,
+    marginTop: Spacing.two,
+  },
+  listContent: {
+    paddingBottom: Spacing.two,
+  },
+  sectionHeader: {
+    height: 27,
+    borderRadius: 5,
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.two,
+    marginTop: Spacing.two,
+    marginBottom: Spacing.one,
+  },
+  snapRow: {
+    minHeight: 76,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-    paddingVertical: Spacing.three,
-    paddingHorizontal: Spacing.one,
+    paddingVertical: Spacing.one + 2,
     borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#E8E0DB',
   },
-  listHeader: {
-    paddingVertical: Spacing.two,
-  },
-  colName: {
-    flex: 2,
-  },
-  colType: {
-    flex: 1.3,
-  },
-  colPhone: {
-    flex: 1.5,
-  },
-  colStar: {
-    width: 28,
+  avatar: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  tileStar: {
-    position: 'absolute',
-    top: Spacing.one,
-    right: Spacing.one,
+  avatarText: {
+    fontFamily: FontFamily.semiBold,
+    fontSize: 21,
+    letterSpacing: -0.5,
   },
-  chevron: {
-    width: Spacing.three,
-    textAlign: 'right',
-  },
-  grid: {
-    gap: GAP,
-  },
-  tile: {
-    borderRadius: Spacing.one,
-  },
-  tileBadge: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.one,
-    paddingHorizontal: Spacing.two,
-    paddingVertical: Spacing.one,
-    backgroundColor: 'rgba(31, 12, 14, 0.66)',
-    borderBottomLeftRadius: Spacing.one,
-    borderBottomRightRadius: Spacing.one,
-  },
-  tileBadgeText: {
-    color: '#ffffff',
-    flexShrink: 1,
-  },
-  tileBadgeColumn: {
-    flexDirection: 'column',
-    alignItems: 'flex-start',
+  snapDetails: {
+    flex: 1,
+    minWidth: 0,
     gap: 0,
   },
-  tileBadgeSubtext: {
-    color: 'rgba(255, 255, 255, 0.8)',
-    fontSize: 11,
-    lineHeight: 14,
+  rowStar: {
+    width: 31,
+  },
+  callButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  callIcon: {
+    fontSize: 24,
+    lineHeight: 26,
   },
   centerFill: {
-    flexGrow: 1,
+    flex: 1,
     justifyContent: 'center',
   },
   emptyState: {
@@ -797,20 +871,49 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     borderRadius: Spacing.four,
     padding: Spacing.five,
+    marginTop: Spacing.four,
   },
   centered: {
     textAlign: 'center',
   },
-  actions: {
+  mapContainer: {
+    flex: 1,
+    marginTop: Spacing.two,
+  },
+  bottomBar: {
+    height: 74,
     flexDirection: 'row',
-    gap: Spacing.two,
-  },
-  button: {
-    borderRadius: 12,
-    paddingVertical: Spacing.three,
     alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#E2DAD5',
+    marginTop: Spacing.one,
+    paddingBottom: Spacing.one,
   },
-  buttonText: {
-    fontWeight: '600',
+  bottomTab: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 0,
+  },
+  bottomTabIcon: {
+    fontSize: 29,
+    lineHeight: 31,
+  },
+  bottomTabLabel: {
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  scanButton: {
+    flex: 1.35,
+    height: 60,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 0,
+  },
+  scanIcon: {
+    fontSize: 29,
+    lineHeight: 29,
   },
 });
