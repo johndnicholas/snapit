@@ -213,7 +213,10 @@ function clean(value: string | null | undefined): string | null {
 }
 
 async function askClaude(imageUrl: string): Promise<Extracted> {
-  const apiKey = Deno.env.get('ANTHROPIC_API_KEY');
+  const apiKey = Deno.env
+    .get('ANTHROPIC_API_KEY')
+    ?.trim()
+    .replace(/^['"]|['"]$/g, '');
   if (!apiKey) throw new Error('ANTHROPIC_API_KEY is not set for this function.');
 
   const response = await fetch(ANTHROPIC_API_URL, {
@@ -241,6 +244,9 @@ async function askClaude(imageUrl: string): Promise<Extracted> {
 
   const body = await response.json().catch(() => null);
   if (!response.ok) {
+    if (response.status === 401 || response.status === 403) {
+      throw new Error('Claude authentication failed. Check the ANTHROPIC_API_KEY Edge Function secret.');
+    }
     const message = body?.error?.message ?? `HTTP ${response.status}`;
     throw new Error(`Claude request failed: ${message}`);
   }

@@ -15,7 +15,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { FontFamily, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { searchCompanies, type Company } from '@/lib/companies';
+import { listPublicCompanies, type Company } from '@/lib/companies';
 
 type CompanySection = { title: string; data: Company[] };
 const AVATAR_COLORS = ['#F7D0BD', '#CDE4D0', '#F6E2B8', '#C9E1F0', '#DEC9EA', '#F3C5CE'];
@@ -96,7 +96,7 @@ export default function CompaniesScreen() {
     else setIsLoading(true);
     setError(null);
     try {
-      setCompanies(await searchCompanies(search));
+      setCompanies(await listPublicCompanies(search, 10));
     } catch (e) {
       setError(errorMessage(e));
     } finally {

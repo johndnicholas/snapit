@@ -9,9 +9,10 @@ import {
     Platform,
     Pressable,
     RefreshControl,
+    ScrollView,
     SectionList,
     StyleSheet,
-    TextInput,
+    TextInput
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -562,6 +563,28 @@ export default function SnapsScreen() {
   );
 
   const closeMenu = () => setFilterMenu(null);
+
+  const albumChip = (key: string, label: string, selected: boolean, onPress: () => void) => (
+    <Pressable
+      key={key}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      style={({ pressed }) => [
+        styles.albumChip,
+        {
+          backgroundColor: selected ? theme.highlight : theme.backgroundElement,
+          borderColor: selected ? theme.highlight : theme.backgroundSelected,
+          opacity: pressed ? 0.65 : 1,
+        },
+      ]}>
+      <ThemedText type="small" style={{ color: selected ? theme.onPrimary : theme.text }}>
+        {label}
+      </ThemedText>
+    </Pressable>
+  );
+
+
   const menuOptions =
     filterMenu === 'trade'
       ? ['All trades', ...tradeOptions]
@@ -661,19 +684,33 @@ export default function SnapsScreen() {
           </ThemedView>
         )}
 
-        {currentAlbum && (
-          <Pressable
-            onPress={() => setAlbumFilter(null)}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.albumContext, { opacity: pressed ? 0.65 : 1 }]}>
-            <ThemedText type="smallBold" themeColor="accent">
-              Album · {currentAlbum.name}
-            </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              Clear
-            </ThemedText>
-          </Pressable>
-        )}
+        <ThemedView style={styles.albumSection}>
+          <ThemedView style={styles.albumSectionHeader}>
+            <ThemedText type="smallBold">Albums</ThemedText>
+            <Pressable
+              onPress={() => router.push('/albums' as Href)}
+              accessibilityRole="button"
+              style={({ pressed }) => ({ opacity: pressed ? 0.65 : 1 })}>
+              <ThemedText type="smallBold" themeColor="accent">
+                Manage albums
+              </ThemedText>
+            </Pressable>
+          </ThemedView>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.albumBarContent}>
+            {albumChip('all', 'All snaps', !albumFilter, () => setAlbumFilter(null))}
+            {albums.map((album) =>
+              albumChip(
+                album.id,
+                `${album.name} · ${album.snapCount}`,
+                album.id === albumFilter,
+                () => setAlbumFilter(album.id)
+              )
+            )}
+          </ScrollView>
+        </ThemedView>
 
         {query.trim().length >= 2 && !isLoading && (
           <ThemedView type="backgroundElement" style={styles.companySearchResults}>
@@ -933,11 +970,24 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: '#D9D0CA',
   },
-  albumContext: {
+  albumSection: {
+    marginTop: Spacing.two,
+  },
+  albumSectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: Spacing.one,
+    marginBottom: Spacing.one,
+  },
+  albumBarContent: {
+    gap: Spacing.two,
+    paddingRight: Spacing.four,
+  },
+  albumChip: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.one + Spacing.half,
   },
   list: {
     flex: 1,

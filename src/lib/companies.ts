@@ -1,5 +1,7 @@
 import { supabase } from '@/lib/supabase';
 
+const COMPANY_COLUMNS = 'id, display_name, company_type, website, phone, email, description';
+
 export type Company = {
   id: string;
   displayName: string;
@@ -62,6 +64,26 @@ export async function searchCompanies(query = ''): Promise<Company[]> {
   });
   if (error) throw error;
   return (data as CompanyRow[]).map(toCompany);
+}
+
+export async function listPublicCompanies(query = '', limit = 10): Promise<Company[]> {
+  let request = supabase
+    .from('companies')
+    .select(COMPANY_COLUMNS)
+    .is('archived_at', null)
+    .order('created_at', { ascending: false })
+    .limit(limit);
+
+  const term = query.trim().replace(/[\\%,()]/g, (character) => `\\\\${character}`);
+  if (term) {
+    request = request.or(
+      `display_name.ilike.%${term}%,phone.ilike.%${term}%,company_type.ilike.%${term}%`
+    );
+  }
+
+  const { data, error } = await request.returns<CompanyRow[]>();
+  if (error) throw error;
+  return data.map(toCompany);
 }
 
 /** Returns shared company metadata linked to the signed-in user's private snaps. */
