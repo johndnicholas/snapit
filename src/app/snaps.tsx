@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
     ActivityIndicator,
@@ -20,6 +21,7 @@ import { FavouriteStar } from '@/components/favourite-star';
 import { SnapsMap } from '@/components/snaps-map';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { TradeImage } from '@/components/trade-image';
 import { FontFamily, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { addSnapToAlbum, listAlbums, listAlbumSnapIds, type Album } from '@/lib/albums';
@@ -38,7 +40,6 @@ import {
 import { supabase } from '@/lib/supabase';
 
 const MAX_BATCH_SIZE = 5;
-const AVATAR_COLORS = ['#F7D0BD', '#CDE4D0', '#F6E2B8', '#C9E1F0', '#DEC9EA', '#F3C5CE'];
 
 type DirectoryTab = 'directory' | 'favourites' | 'map';
 type FilterMenu = 'trade' | 'area' | 'sort' | null;
@@ -74,19 +75,6 @@ function confirm(title: string, message: string, action: string): Promise<boolea
 
 function openSnap(snap: Snap) {
   router.push(`/snap/${snap.id}` as Href);
-}
-
-function companyInitials(name: string | null) {
-  const words = name?.trim().split(/\s+/).filter(Boolean) ?? [];
-  if (!words.length) return '?';
-  if (words.length > 1) return `${words[0][0]}${words[1][0]}`.toUpperCase();
-  return words[0].slice(0, 2).toUpperCase();
-}
-
-function avatarColor(name: string | null) {
-  const value = name ?? '?';
-  const score = [...value].reduce((total, character) => total + character.charCodeAt(0), 0);
-  return AVATAR_COLORS[score % AVATAR_COLORS.length];
 }
 
 function sectionTitle(snap: Snap, company?: Company) {
@@ -151,9 +139,7 @@ function SnapRow({
       accessibilityRole="button"
       accessibilityLabel={`Open ${companyName}`}
       style={({ pressed }) => [styles.snapRow, pressed && { backgroundColor: theme.backgroundElement }]}>
-      <ThemedView style={[styles.avatar, { backgroundColor: avatarColor(companyName) }]}>
-        <ThemedText style={styles.avatarText}>{companyInitials(companyName)}</ThemedText>
-      </ThemedView>
+      <TradeImage trade={companyType} size={56} style={styles.avatar} />
 
       <ThemedView style={styles.snapDetails}>
         <ThemedText type="smallBold" numberOfLines={1}>
@@ -178,7 +164,11 @@ function SnapRow({
           styles.callButton,
           { backgroundColor: theme.accentSoft, opacity: !phone ? 0.35 : pressed ? 0.65 : 1 },
         ]}>
-        <ThemedText style={[styles.callIcon, { color: theme.highlight }]}>☎</ThemedText>
+        <SymbolView
+          name={{ ios: 'phone.fill', android: 'phone', web: 'phone' }}
+          size={20}
+          tintColor={theme.highlight}
+        />
       </Pressable>
     </Pressable>
   );
@@ -192,9 +182,7 @@ function CompanyRow({ company }: { company: Company }) {
       accessibilityRole="button"
       accessibilityLabel={`Open company ${company.displayName}`}
       style={({ pressed }) => [styles.companyRow, pressed && { backgroundColor: theme.backgroundElement }]}>
-      <ThemedView style={[styles.avatar, { backgroundColor: avatarColor(company.displayName) }]}>
-        <ThemedText style={styles.avatarText}>{companyInitials(company.displayName)}</ThemedText>
-      </ThemedView>
+      <TradeImage trade={company.companyType} size={56} style={styles.avatar} />
       <ThemedView style={styles.snapDetails}>
         <ThemedText type="smallBold" numberOfLines={1}>
           {company.displayName}
@@ -625,7 +613,11 @@ export default function SnapsScreen() {
               styles.addButton,
               { backgroundColor: theme.highlight, opacity: isUploading ? 0.45 : pressed ? 0.7 : 1 },
             ]}>
-            <ThemedText style={[styles.addIcon, { color: theme.onPrimary }]}>+</ThemedText>
+            <Image
+              source={require('@/assets/images/tabIcons/camera.png')}
+              contentFit="contain"
+              style={[styles.addIconImage, { tintColor: theme.onPrimary }]}
+            />
           </Pressable>
         </ThemedView>
 
@@ -785,7 +777,7 @@ export default function SnapsScreen() {
             onPress={() => setActiveTab('directory')}
           />
           <BottomTab
-            icon="☆"
+            iconSource={require('@/assets/images/tabIcons/favourites.png')}
             label="Favourites"
             selected={activeTab === 'favourites'}
             onPress={() => setActiveTab('favourites')}
@@ -799,13 +791,17 @@ export default function SnapsScreen() {
               styles.scanButton,
               { backgroundColor: theme.highlight, opacity: isUploading ? 0.45 : pressed ? 0.7 : 1 },
             ]}>
-            <ThemedText style={[styles.scanIcon, { color: theme.onPrimary }]}>◎</ThemedText>
+            <Image
+              source={require('@/assets/images/tabIcons/camera.png')}
+              contentFit="contain"
+              style={[styles.scanIconImage, { tintColor: theme.onPrimary }]}
+            />
             <ThemedText type="smallBold" style={{ color: theme.onPrimary }}>
               {isUploading && uploadProgress ? `${uploadProgress.current}/${uploadProgress.total}` : 'Scan snap'}
             </ThemedText>
           </Pressable>
           <BottomTab
-            icon="⌖"
+            iconSource={require('@/assets/images/tabIcons/map.png')}
             label="Map"
             selected={activeTab === 'map'}
             onPress={() => setActiveTab('map')}
@@ -818,11 +814,13 @@ export default function SnapsScreen() {
 
 function BottomTab({
   icon,
+  iconSource,
   label,
   selected,
   onPress,
 }: {
-  icon: string;
+  icon?: string;
+  iconSource?: number;
   label: string;
   selected: boolean;
   onPress: () => void;
@@ -834,9 +832,13 @@ function BottomTab({
       accessibilityRole="button"
       accessibilityState={{ selected }}
       style={({ pressed }) => [styles.bottomTab, { opacity: pressed ? 0.65 : 1 }]}>
-      <ThemedText style={[styles.bottomTabIcon, { color: selected ? theme.highlight : theme.textSecondary }]}>
-        {icon}
-      </ThemedText>
+      {iconSource ? (
+        <Image source={iconSource} contentFit="contain" style={styles.bottomTabImage} />
+      ) : (
+        <ThemedText style={[styles.bottomTabIcon, { color: selected ? theme.highlight : theme.textSecondary }]}>
+          {icon}
+        </ThemedText>
+      )}
       <ThemedText
         type="smallBold"
         style={[styles.bottomTabLabel, { color: selected ? theme.highlight : theme.textSecondary }]}>
@@ -906,11 +908,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  addIcon: {
-    fontFamily: FontFamily.regular,
-    fontSize: 42,
-    lineHeight: 48,
-    marginTop: -2,
+  addIconImage: {
+    width: 32,
+    height: 32,
   },
   searchBox: {
     height: 48,
@@ -1042,13 +1042,6 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    fontFamily: FontFamily.semiBold,
-    fontSize: 21,
-    letterSpacing: -0.5,
   },
   snapDetails: {
     flex: 1,
@@ -1064,10 +1057,6 @@ const styles = StyleSheet.create({
     borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  callIcon: {
-    fontSize: 24,
-    lineHeight: 26,
   },
   centerFill: {
     flex: 1,
@@ -1108,6 +1097,10 @@ const styles = StyleSheet.create({
     fontSize: 29,
     lineHeight: 31,
   },
+  bottomTabImage: {
+    width: 29,
+    height: 29,
+  },
   bottomTabLabel: {
     fontSize: 12,
     lineHeight: 17,
@@ -1120,8 +1113,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 0,
   },
-  scanIcon: {
-    fontSize: 29,
-    lineHeight: 29,
+  scanIconImage: {
+    width: 29,
+    height: 29,
   },
 });

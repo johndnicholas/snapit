@@ -67,23 +67,42 @@ export async function searchCompanies(query = ''): Promise<Company[]> {
 }
 
 export async function listPublicCompanies(query = '', limit = 10): Promise<Company[]> {
-  let request = supabase
-    .from('companies')
-    .select(COMPANY_COLUMNS)
-    .is('archived_at', null)
-    .order('created_at', { ascending: false })
-    .limit(limit);
+  const directRequest = (async () => {
+    let request = supabase
+      .from('companies')
+      .select(COMPANY_COLUMNS)
+      .is('archived_at', null)
+      .order('created_at', { ascending: false })
+      .limit(limit);
 
-  const term = query.trim().replace(/[\\%,()]/g, (character) => `\\\\${character}`);
-  if (term) {
-    request = request.or(
-      `display_name.ilike.%${term}%,phone.ilike.%${term}%,company_type.ilike.%${term}%`
-    );
+    const term = query.trim().replace(/[\\%,()]/g, (character) => `\\\\${character}`);
+    if (term) {
+      request = request.or(
+        `display_name.ilike.%${term}%,phone.ilike.%${term}%,company_type.ilike.%${term}%`
+      );
+    }
+
+    const { data, error } = await request.returns<CompanyRow[]>();
+    if (error) throw error;
+    return data.map(toCompany);
+  })();
+
+  const [directResult, rpcResult] = await Promise.allSettled([directRequest, searchCompanies(query)]);
+  const companiesById = new Map<string, Company>();
+  if (directResult.status === 'fulfilled') {
+    for (const company of directResult.value) companiesById.set(company.id, company);
+  }
+  if (rpcResult.status === 'fulfilled') {
+    for (const company of rpcResult.value) companiesById.set(company.id, company);
   }
 
-  const { data, error } = await request.returns<CompanyRow[]>();
-  if (error) throw error;
-  return data.map(toCompany);
+  if (companiesById.size) return [...companiesById.values()].slice(0, limit);
+  if (directResult.status === 'rejected' && rpcResult.status === 'rejected') {
+    const directError = directResult.reason instanceof Error ? directResult.reason.message : String(directResult.reason);
+    const rpcError = rpcResult.reason instanceof Error ? rpcResult.reason.message : String(rpcResult.reason);
+    throw new Error(`Could not load companies. Direct query: ${directError}. Search query: ${rpcError}`);
+  }
+  return [];
 }
 
 /** Returns shared company metadata linked to the signed-in user's private snaps. */

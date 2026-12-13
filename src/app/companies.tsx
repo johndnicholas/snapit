@@ -1,4 +1,5 @@
 import { router, type Href } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
     ActivityIndicator,
@@ -13,26 +14,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { TradeImage } from '@/components/trade-image';
 import { FontFamily, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { listPublicCompanies, type Company } from '@/lib/companies';
 
 type CompanySection = { title: string; data: Company[] };
-const AVATAR_COLORS = ['#F7D0BD', '#CDE4D0', '#F6E2B8', '#C9E1F0', '#DEC9EA', '#F3C5CE'];
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
-}
-
-function initials(name: string) {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length > 1) return `${words[0][0]}${words[1][0]}`.toUpperCase();
-  return words[0]?.slice(0, 2).toUpperCase() || '?';
-}
-
-function avatarColor(name: string) {
-  const score = [...name].reduce((total, character) => total + character.charCodeAt(0), 0);
-  return AVATAR_COLORS[score % AVATAR_COLORS.length];
 }
 
 function sectionTitle(company: Company) {
@@ -51,9 +41,7 @@ function CompanyRow({ company }: { company: Company }) {
       accessibilityRole="button"
       accessibilityLabel={`View company ${company.displayName}`}
       style={({ pressed }) => [styles.companyRow, pressed && { backgroundColor: theme.backgroundElement }]}>
-      <ThemedView style={[styles.avatar, { backgroundColor: avatarColor(company.displayName) }]}>
-        <ThemedText style={styles.avatarText}>{initials(company.displayName)}</ThemedText>
-      </ThemedView>
+      <TradeImage trade={company.companyType} size={56} style={styles.avatar} />
 
       <ThemedView style={styles.companyDetails}>
         <ThemedText type="smallBold" numberOfLines={1}>
@@ -77,7 +65,11 @@ function CompanyRow({ company }: { company: Company }) {
           styles.callButton,
           { backgroundColor: theme.accentSoft, opacity: !phone ? 0.35 : pressed ? 0.65 : 1 },
         ]}>
-        <ThemedText style={[styles.callIcon, { color: theme.highlight }]}>☎</ThemedText>
+        <SymbolView
+          name={{ ios: 'phone.fill', android: 'phone', web: 'phone' }}
+          size={20}
+          tintColor={theme.highlight}
+        />
       </Pressable>
     </Pressable>
   );
@@ -264,13 +256,6 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    fontFamily: FontFamily.semiBold,
-    fontSize: 21,
-    letterSpacing: -0.5,
   },
   companyDetails: {
     flex: 1,
@@ -282,10 +267,6 @@ const styles = StyleSheet.create({
     borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  callIcon: {
-    fontSize: 24,
-    lineHeight: 26,
   },
   centerFill: {
     flex: 1,

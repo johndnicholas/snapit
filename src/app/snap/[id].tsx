@@ -36,9 +36,10 @@ import {
     extractSnapDetails,
     getSnap,
     isExtractionRunning,
+    linkExtractedCompany,
     setFavourite,
     updateSnapDetails,
-    type Snap,
+    type Snap
 } from '@/lib/snaps';
 
 type Form = {
@@ -200,15 +201,26 @@ export default function SnapDetailScreen() {
     setIsSaving(true);
     try {
       const value = (text: string) => text.trim() || null;
-      await updateSnapDetails(snap.id, {
-        companyName: value(form.companyName),
-        companyType: value(form.companyType),
-        companyWebsite: value(form.companyWebsite),
-        companyPhone: value(form.companyPhone),
-        companyEmail: value(form.companyEmail),
+      const details = {
+        company_name: value(form.companyName),
+        company_type: value(form.companyType),
+        company_website: value(form.companyWebsite),
+        company_phone: value(form.companyPhone),
+        company_email: value(form.companyEmail),
         description: value(form.description),
+      };
+      await updateSnapDetails(snap.id, {
+        companyName: details.company_name,
+        companyType: details.company_type,
+        companyWebsite: details.company_website,
+        companyPhone: details.company_phone,
+        companyEmail: details.company_email,
+        description: details.description,
         notes: value(form.notes),
       });
+      if (details.company_name || details.company_phone || details.company_email) {
+        await linkExtractedCompany(snap.id, details);
+      }
       await load();
       setSavedMessage('Saved.');
     } catch (e) {
