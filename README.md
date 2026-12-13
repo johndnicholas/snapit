@@ -49,3 +49,11 @@ To learn more about developing your project with Expo, look at the following res
 - [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
 
 
+
+Notes:
+
+
+1) Github is me@john-nicholas.co.uk
+2) Supabase is me@john-nicholas.co.uk
+3) Expo is....?
+4) Apple appstore is john_d_nicholas@hotmail.com

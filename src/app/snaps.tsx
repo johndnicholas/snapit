@@ -10,7 +10,6 @@ import {
     Platform,
     Pressable,
     RefreshControl,
-    ScrollView,
     SectionList,
     StyleSheet,
     TextInput
@@ -42,7 +41,7 @@ import { supabase } from '@/lib/supabase';
 const MAX_BATCH_SIZE = 5;
 
 type DirectoryTab = 'directory' | 'favourites' | 'map';
-type FilterMenu = 'trade' | 'area' | 'sort' | null;
+type FilterMenu = 'trade' | 'album' | 'sort' | null;
 type SnapSection = { title: string; data: Snap[] };
 
 /** Turns any thrown value into readable text for the user. */
@@ -153,7 +152,13 @@ function SnapRow({
         </ThemedText>
       </ThemedView>
 
-      <FavouriteStar isFavourite={snap.isFavourite} onToggle={onToggleFavourite} size={27} style={styles.rowStar} />
+      <FavouriteStar
+        isFavourite={snap.isFavourite}
+        onToggle={onToggleFavourite}
+        size={27}
+        useIdleImage
+        style={styles.rowStar}
+      />
       <Pressable
         onPress={onCall}
         disabled={!phone}
@@ -215,14 +220,12 @@ export default function SnapsScreen() {
   const [isSearchingCompanies, setIsSearchingCompanies] = useState(false);
   const [companySearchError, setCompanySearchError] = useState<string | null>(null);
   const [tradeFilter, setTradeFilter] = useState<string | null>(null);
-  const [locationOnly, setLocationOnly] = useState(false);
   const [sortAscending, setSortAscending] = useState(true);
   const [filterMenu, setFilterMenu] = useState<FilterMenu>(null);
   const [activeTab, setActiveTab] = useState<DirectoryTab>('directory');
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState<{ current: number; total: number } | null>(null);
   const [isSigningOut, setIsSigningOut] = useState(false);
 
   useEffect(() => {
@@ -327,7 +330,6 @@ export default function SnapsScreen() {
           !tradeFilter ||
           (snap.companyType?.trim() || linkedCompanies.get(snap.id)?.companyType?.trim()) === tradeFilter
       )
-      .filter((snap) => !locationOnly || !!snap.location)
       .filter((snap) => activeTab !== 'favourites' || snap.isFavourite)
       .slice();
 
@@ -337,7 +339,7 @@ export default function SnapsScreen() {
       return sortAscending ? first.localeCompare(second) : second.localeCompare(first);
     });
     return filtered;
-  }, [activeTab, albumSnapIds, linkedCompanies, locationOnly, query, snaps, sortAscending, tradeFilter]);
+  }, [activeTab, albumSnapIds, linkedCompanies, query, snaps, sortAscending, tradeFilter]);
 
   const sections = useMemo<SnapSection[]>(() => {
     const grouped = new Map<string, Snap[]>();
@@ -404,10 +406,8 @@ export default function SnapsScreen() {
     const albumErrors: string[] = [];
 
     setIsUploading(true);
-    setUploadProgress({ current: 0, total: assets.length });
     try {
-      for (const [index, asset] of assets.entries()) {
-        setUploadProgress({ current: index + 1, total: assets.length });
+      for (const asset of assets) {
         try {
           const uploadResult = await uploadSnap(
             userId,
@@ -433,7 +433,6 @@ export default function SnapsScreen() {
       if (uploadedSnapIds.length) await loadSnaps();
     } finally {
       setIsUploading(false);
-      setUploadProgress(null);
     }
 
     if (!uploadedSnapIds.length) {
@@ -523,14 +522,14 @@ export default function SnapsScreen() {
             : 'No favourites yet'
           : currentAlbum
             ? `No snaps in “${currentAlbum.name}” yet`
-            : query.trim() || tradeFilter || locationOnly
+            : query.trim() || tradeFilter
               ? 'No matching snaps'
               : 'No snaps yet'}
       </ThemedText>
       <ThemedText type="small" themeColor="textSecondary" style={styles.centered}>
         {activeTab === 'favourites'
           ? 'Tap the star on any snap to add it to your favourites.'
-          : query.trim() || tradeFilter || locationOnly
+          : query.trim() || tradeFilter
             ? 'Try changing your search or filters.'
             : 'Take or choose a photo to add your first snap.'}
       </ThemedText>
@@ -552,32 +551,11 @@ export default function SnapsScreen() {
 
   const closeMenu = () => setFilterMenu(null);
 
-  const albumChip = (key: string, label: string, selected: boolean, onPress: () => void) => (
-    <Pressable
-      key={key}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      style={({ pressed }) => [
-        styles.albumChip,
-        {
-          backgroundColor: selected ? theme.highlight : theme.backgroundElement,
-          borderColor: selected ? theme.highlight : theme.backgroundSelected,
-          opacity: pressed ? 0.65 : 1,
-        },
-      ]}>
-      <ThemedText type="small" style={{ color: selected ? theme.onPrimary : theme.text }}>
-        {label}
-      </ThemedText>
-    </Pressable>
-  );
-
-
   const menuOptions =
     filterMenu === 'trade'
       ? ['All trades', ...tradeOptions]
-      : filterMenu === 'area'
-        ? ['All areas', 'Located only']
+      : filterMenu === 'album'
+        ? ['All albums', ...albums.map((album) => album.name)]
         : ['A–Z', 'Z–A'];
 
   return (
@@ -600,49 +578,45 @@ export default function SnapsScreen() {
           </Pressable>
         </ThemedView>
 
-        <ThemedView style={styles.titleRow}>
-          <ThemedText type="title" style={styles.pageTitle}>
-            My snaps
-          </ThemedText>
+        <ThemedView style={styles.searchRow}>
+          <ThemedView style={[styles.searchBox, { backgroundColor: theme.backgroundElement }]}>
+            <ThemedText style={styles.searchIcon} themeColor="textSecondary">
+              ⌕
+            </ThemedText>
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search company, trade or area"
+              placeholderTextColor={theme.textSecondary}
+              returnKeyType="search"
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={[styles.searchInput, { color: theme.text }]}
+            />
+          </ThemedView>
           <Pressable
             onPress={openAddMenu}
             disabled={isUploading}
             accessibilityRole="button"
             accessibilityLabel="Add snap: take a photo or choose from the photo library"
             style={({ pressed }) => [
-              styles.addButton,
+              styles.searchCameraButton,
               { backgroundColor: theme.highlight, opacity: isUploading ? 0.45 : pressed ? 0.7 : 1 },
             ]}>
             <Image
               source={require('@/assets/images/tabIcons/camera.png')}
               contentFit="contain"
-              style={[styles.addIconImage, { tintColor: theme.onPrimary }]}
+              style={[styles.cameraButtonImage, { tintColor: theme.onPrimary }]}
             />
           </Pressable>
-        </ThemedView>
-
-        <ThemedView style={[styles.searchBox, { backgroundColor: theme.backgroundElement }]}>
-          <ThemedText style={styles.searchIcon} themeColor="textSecondary">
-            ⌕
-          </ThemedText>
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search company, trade or area"
-            placeholderTextColor={theme.textSecondary}
-            returnKeyType="search"
-            autoCapitalize="none"
-            autoCorrect={false}
-            style={[styles.searchInput, { color: theme.text }]}
-          />
         </ThemedView>
 
         <ThemedView style={styles.filterRow}>
           {filterButton(tradeFilter ?? 'All trades', filterMenu === 'trade' || !!tradeFilter, () =>
             setFilterMenu(filterMenu === 'trade' ? null : 'trade')
           )}
-          {filterButton(locationOnly ? 'Located only' : 'All areas', filterMenu === 'area' || locationOnly, () =>
-            setFilterMenu(filterMenu === 'area' ? null : 'area')
+          {filterButton(currentAlbum?.name ?? 'All albums', filterMenu === 'album' || !!albumFilter, () =>
+            setFilterMenu(filterMenu === 'album' ? null : 'album')
           )}
           {filterButton(sortAscending ? 'A–Z' : 'Z–A', filterMenu === 'sort' || !sortAscending, () =>
             setFilterMenu(filterMenu === 'sort' ? null : 'sort')
@@ -655,15 +629,17 @@ export default function SnapsScreen() {
               const selected =
                 filterMenu === 'trade'
                   ? (tradeFilter ?? 'All trades') === option
-                  : filterMenu === 'area'
-                    ? (locationOnly ? 'Located only' : 'All areas') === option
+                  : filterMenu === 'album'
+                    ? (currentAlbum?.name ?? 'All albums') === option
                     : (sortAscending ? 'A–Z' : 'Z–A') === option;
               return (
                 <Pressable
                   key={option}
                   onPress={() => {
                     if (filterMenu === 'trade') setTradeFilter(option === 'All trades' ? null : option);
-                    if (filterMenu === 'area') setLocationOnly(option === 'Located only');
+                    if (filterMenu === 'album') {
+                      setAlbumFilter(albums.find((album) => album.name === option)?.id ?? null);
+                    }
                     if (filterMenu === 'sort') setSortAscending(option === 'A–Z');
                     closeMenu();
                   }}
@@ -675,34 +651,6 @@ export default function SnapsScreen() {
             })}
           </ThemedView>
         )}
-
-        <ThemedView style={styles.albumSection}>
-          <ThemedView style={styles.albumSectionHeader}>
-            <ThemedText type="smallBold">Albums</ThemedText>
-            <Pressable
-              onPress={() => router.push('/albums' as Href)}
-              accessibilityRole="button"
-              style={({ pressed }) => ({ opacity: pressed ? 0.65 : 1 })}>
-              <ThemedText type="smallBold" themeColor="accent">
-                Manage albums
-              </ThemedText>
-            </Pressable>
-          </ThemedView>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.albumBarContent}>
-            {albumChip('all', 'All snaps', !albumFilter, () => setAlbumFilter(null))}
-            {albums.map((album) =>
-              albumChip(
-                album.id,
-                `${album.name} · ${album.snapCount}`,
-                album.id === albumFilter,
-                () => setAlbumFilter(album.id)
-              )
-            )}
-          </ScrollView>
-        </ThemedView>
 
         {query.trim().length >= 2 && !isLoading && (
           <ThemedView type="backgroundElement" style={styles.companySearchResults}>
@@ -772,7 +720,7 @@ export default function SnapsScreen() {
         <ThemedView style={styles.bottomBar}>
           <BottomTab
             icon="▤"
-            label="Directory"
+            label="Snaps"
             selected={activeTab === 'directory'}
             onPress={() => setActiveTab('directory')}
           />
@@ -783,21 +731,20 @@ export default function SnapsScreen() {
             onPress={() => setActiveTab('favourites')}
           />
           <Pressable
-            onPress={() => void addSnap(Platform.OS === 'web' ? 'library' : 'camera')}
-            disabled={isUploading}
+            onPress={() => router.push('/albums' as Href)}
             accessibilityRole="button"
-            accessibilityLabel="Scan van"
+            accessibilityLabel="Albums"
             style={({ pressed }) => [
               styles.scanButton,
-              { backgroundColor: theme.highlight, opacity: isUploading ? 0.45 : pressed ? 0.7 : 1 },
+              { backgroundColor: theme.highlight, opacity: pressed ? 0.7 : 1 },
             ]}>
             <Image
-              source={require('@/assets/images/tabIcons/camera.png')}
+              source={require('@/assets/images/tabIcons/albums.png')}
               contentFit="contain"
               style={[styles.scanIconImage, { tintColor: theme.onPrimary }]}
             />
             <ThemedText type="smallBold" style={{ color: theme.onPrimary }}>
-              {isUploading && uploadProgress ? `${uploadProgress.current}/${uploadProgress.total}` : 'Scan snap'}
+              Albums
             </ThemedText>
           </Pressable>
           <BottomTab
@@ -889,35 +836,30 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#FBE6D7',
   },
-  titleRow: {
+  searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: Spacing.two,
     marginTop: Spacing.four,
-    marginBottom: Spacing.two,
-  },
-  pageTitle: {
-    fontSize: 42,
-    lineHeight: 48,
-    letterSpacing: -1.8,
-  },
-  addButton: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  addIconImage: {
-    width: 32,
-    height: 32,
   },
   searchBox: {
+    flex: 1,
     height: 48,
     borderRadius: 12,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: Spacing.three,
+  },
+  searchCameraButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cameraButtonImage: {
+    width: 28,
+    height: 28,
   },
   searchIcon: {
     fontSize: 29,
@@ -969,25 +911,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: '#D9D0CA',
-  },
-  albumSection: {
-    marginTop: Spacing.two,
-  },
-  albumSectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: Spacing.one,
-  },
-  albumBarContent: {
-    gap: Spacing.two,
-    paddingRight: Spacing.four,
-  },
-  albumChip: {
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.one + Spacing.half,
   },
   list: {
     flex: 1,
