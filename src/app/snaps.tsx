@@ -562,10 +562,16 @@ export default function SnapsScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <ThemedView style={styles.header}>
-          <ThemedView style={styles.brandRow}>
-            <Image source={require('@/assets/snapit.png')} style={styles.brandMark} contentFit="contain" />
-            <ThemedText style={styles.brandName}>Snapit</ThemedText>
-          </ThemedView>
+          <Pressable
+            onPress={() => router.replace('/menu' as Href)}
+            accessibilityRole="button"
+            accessibilityLabel="Go to main menu"
+            style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+            <ThemedView style={styles.brandRow}>
+              <Image source={require('@/assets/snapit.png')} style={styles.brandMark} contentFit="contain" />
+              <ThemedText style={styles.brandName}>Snaps</ThemedText>
+            </ThemedView>
+          </Pressable>
           <Pressable
             onPress={handleSignOut}
             disabled={isSigningOut}
@@ -734,16 +740,13 @@ export default function SnapsScreen() {
             onPress={() => router.push('/albums' as Href)}
             accessibilityRole="button"
             accessibilityLabel="Albums"
-            style={({ pressed }) => [
-              styles.scanButton,
-              { backgroundColor: theme.highlight, opacity: pressed ? 0.7 : 1 },
-            ]}>
+            style={({ pressed }) => [styles.bottomTab, { opacity: pressed ? 0.65 : 1 }]}>
             <Image
               source={require('@/assets/images/tabIcons/albums.png')}
               contentFit="contain"
-              style={[styles.scanIconImage, { tintColor: theme.onPrimary }]}
+              style={styles.bottomTabImage}
             />
-            <ThemedText type="smallBold" style={{ color: theme.onPrimary }}>
+            <ThemedText type="smallBold" style={{ color: theme.textSecondary }}>
               Albums
             </ThemedText>
           </Pressable>
@@ -778,17 +781,32 @@ function BottomTab({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      style={({ pressed }) => [styles.bottomTab, { opacity: pressed ? 0.65 : 1 }]}>
+      style={({ pressed }) => [
+        styles.bottomTab,
+        selected && {
+          backgroundColor: theme.backgroundElement,
+          borderColor: theme.backgroundSelected,
+          borderWidth: 1,
+          borderRadius: 12,
+          paddingTop: 5,
+        },
+        { opacity: pressed ? 0.65 : 1 },
+      ]}>
       {iconSource ? (
-        <Image source={iconSource} contentFit="contain" style={styles.bottomTabImage} />
+        <Image
+          source={iconSource}
+          contentFit="contain"
+          style={styles.bottomTabImage}
+        />
       ) : (
-        <ThemedText style={[styles.bottomTabIcon, { color: selected ? theme.highlight : theme.textSecondary }]}>
+        <ThemedText
+          style={[styles.bottomTabIcon, { color: selected ? theme.text : theme.textSecondary }]}>
           {icon}
         </ThemedText>
       )}
       <ThemedText
         type="smallBold"
-        style={[styles.bottomTabLabel, { color: selected ? theme.highlight : theme.textSecondary }]}>
+        style={[styles.bottomTabLabel, { color: selected ? theme.text : theme.textSecondary }]}>
         {label}
       </ThemedText>
     </Pressable>
@@ -827,6 +845,7 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.bold,
     fontSize: 25,
     letterSpacing: -0.8,
+    paddingLeft: 6,
   },
   userBadge: {
     width: 46,

@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { router, type Href } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -78,6 +79,8 @@ function CompanyRow({ company }: { company: Company }) {
 export default function CompaniesScreen() {
   const theme = useTheme();
   const [query, setQuery] = useState('');
+  const [tradeFilter, setTradeFilter] = useState<string | null>(null);
+  const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -88,19 +91,19 @@ export default function CompaniesScreen() {
     else setIsLoading(true);
     setError(null);
     try {
-      setCompanies(await listPublicCompanies(search, 10));
+      setCompanies(await listPublicCompanies(search, 10, tradeFilter));
     } catch (e) {
       setError(errorMessage(e));
     } finally {
       if (refreshing) setIsRefreshing(false);
       else setIsLoading(false);
     }
-  }, []);
+  }, [tradeFilter]);
 
   useEffect(() => {
     const timer = setTimeout(() => void load(query.trim()), 250);
     return () => clearTimeout(timer);
-  }, [load, query]);
+  }, [load, query, tradeFilter]);
 
   const sections = useMemo<CompanySection[]>(() => {
     const grouped = new Map<string, Company[]>();
@@ -115,34 +118,77 @@ export default function CompaniesScreen() {
       .map(([title, data]) => ({ title, data }));
   }, [companies]);
 
+  const tradeOptions = useMemo(
+    () => Array.from(new Set(companies.map((company) => company.companyType).filter(Boolean) as string[])).sort(),
+    [companies]
+  );
+
+  const filterOptions = ['All trades', ...tradeOptions];
+
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <ThemedView style={styles.header}>
-          <ThemedText type="title" style={styles.title}>
-            Companies
-          </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            Global company directory
-          </ThemedText>
+          <Pressable
+            onPress={() => router.replace('/menu' as Href)}
+            accessibilityRole="button"
+            accessibilityLabel="Go to main menu"
+            style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+            <ThemedView style={styles.brandRow}>
+              <Image source={require('@/assets/snapit.png')} style={styles.brandMark} contentFit="contain" />
+              <ThemedText style={styles.brandName}>Companies</ThemedText>
+            </ThemedView>
+          </Pressable>
         </ThemedView>
 
-        <ThemedView style={[styles.searchBox, { backgroundColor: theme.backgroundElement }]}>
-          <ThemedText style={styles.searchIcon} themeColor="textSecondary">
-            ⌕
-          </ThemedText>
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search company name, phone or industry"
-            placeholderTextColor={theme.textSecondary}
-            returnKeyType="search"
-            autoCapitalize="none"
-            autoCorrect={false}
-            style={[styles.searchInput, { color: theme.text }]}
-          />
-          {isLoading && <ActivityIndicator size="small" color={theme.highlight} />}
+        <ThemedView style={styles.filterRow}>
+          <ThemedView style={[styles.searchBox, { backgroundColor: theme.backgroundElement }]}>
+            <ThemedText style={styles.searchIcon} themeColor="textSecondary">
+              ⌕
+            </ThemedText>
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Name, number.."
+              placeholderTextColor={theme.textSecondary}
+              returnKeyType="search"
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={[styles.searchInput, { color: theme.text }]}
+            />
+            {isLoading && <ActivityIndicator size="small" color={theme.highlight} />}
+          </ThemedView>
+          <Pressable
+            onPress={() => setFilterMenuOpen((open) => !open)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: filterMenuOpen }}
+            style={({ pressed }) => [styles.filterButton, { opacity: pressed ? 0.65 : 1 }]}>
+            <ThemedText numberOfLines={1} style={styles.filterLabel}>
+              {tradeFilter ?? 'All trades'}
+            </ThemedText>
+            <ThemedText style={styles.filterChevron}>⌄</ThemedText>
+          </Pressable>
         </ThemedView>
+
+        {filterMenuOpen && (
+          <ThemedView type="backgroundElement" style={styles.filterMenu}>
+            {filterOptions.map((option) => {
+              const selected = (tradeFilter ?? 'All trades') === option;
+              return (
+                <Pressable
+                  key={option}
+                  onPress={() => {
+                    setTradeFilter(option === 'All trades' ? null : option);
+                    setFilterMenuOpen(false);
+                  }}
+                  style={({ pressed }) => [styles.filterOption, pressed && { backgroundColor: theme.backgroundSelected }]}>
+                  <ThemedText type={selected ? 'smallBold' : 'small'}>{option}</ThemedText>
+                  {selected && <ThemedText style={{ color: theme.highlight }}>✓</ThemedText>}
+                </Pressable>
+              );
+            })}
+          </ThemedView>
+        )}
 
         {error && (
           <ThemedText type="small" style={[styles.error, { color: theme.danger }]}>
@@ -204,17 +250,35 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.three,
     gap: Spacing.one,
   },
-  title: {
-    fontSize: 42,
-    lineHeight: 48,
-    letterSpacing: -1.8,
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+  },
+  brandMark: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+  },
+  brandName: {
+    fontFamily: FontFamily.bold,
+    fontSize: 25,
+    letterSpacing: -0.8,
+    paddingLeft: 6,
   },
   searchBox: {
+    flex: 1,
     height: 48,
     borderRadius: 12,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: Spacing.three,
+    marginBottom: Spacing.two,
+  },
+  filterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
     marginBottom: Spacing.two,
   },
   searchIcon: {
@@ -229,6 +293,41 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.regular,
     fontSize: 17,
   },
+  filterButton: {
+    width: 132,
+    height: 48,
+    borderWidth: 1,
+    borderColor: '#BDB8B5',
+    borderRadius: 9,
+    paddingHorizontal: Spacing.two,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  filterLabel: {
+    flexShrink: 1,
+    fontSize: 14,
+  },
+  filterChevron: {
+    fontSize: 22,
+    lineHeight: 18,
+    marginLeft: Spacing.one,
+  },
+  filterMenu: {
+    borderRadius: 10,
+    marginBottom: Spacing.two,
+    overflow: 'hidden',
+  },
+  filterOption: {
+    minHeight: 40,
+    paddingHorizontal: Spacing.three,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#D9D0CA',
+  },
+
   list: {
     flex: 1,
   },

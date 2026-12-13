@@ -66,19 +66,23 @@ export async function searchCompanies(query = ''): Promise<Company[]> {
   return (data as CompanyRow[]).map(toCompany);
 }
 
-export async function listPublicCompanies(query = '', limit = 10): Promise<Company[]> {
+export async function listPublicCompanies(
+  query = '',
+  limit = 10,
+  tradeFilter: string | null = null
+): Promise<Company[]> {
   const directRequest = (async () => {
     let request = supabase
       .from('companies')
       .select(COMPANY_COLUMNS)
-      .is('archived_at', null)
-      .order('created_at', { ascending: false })
-      .limit(limit);
+      .is('archived_at', null);
+    if (tradeFilter) request = request.eq('company_type', tradeFilter);
+    request = request.order('created_at', { ascending: false }).limit(limit);
 
     const term = query.trim().replace(/[\\%,()]/g, (character) => `\\\\${character}`);
     if (term) {
       request = request.or(
-        `display_name.ilike.%${term}%,phone.ilike.%${term}%,company_type.ilike.%${term}%`
+        `display_name.ilike.%${term}%,phone.ilike.%${term}%,email.ilike.%${term}%`
       );
     }
 
@@ -93,7 +97,9 @@ export async function listPublicCompanies(query = '', limit = 10): Promise<Compa
     for (const company of directResult.value) companiesById.set(company.id, company);
   }
   if (rpcResult.status === 'fulfilled') {
-    for (const company of rpcResult.value) companiesById.set(company.id, company);
+    for (const company of rpcResult.value) {
+      if (!tradeFilter || company.companyType === tradeFilter) companiesById.set(company.id, company);
+    }
   }
 
   if (companiesById.size) return [...companiesById.values()].slice(0, limit);

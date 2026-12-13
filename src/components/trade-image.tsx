@@ -5,12 +5,14 @@ const TRADE_IMAGES: Record<string, number> = {
   bricklayer: require('@/assets/images/trades/bricklayer.png'),
   builder: require('@/assets/images/trades/builder.png'),
   carpenter: require('@/assets/images/trades/carpenter.png'),
+  electrician: require('@/assets/images/trades/electrician.png'),
   flooringfitter: require('@/assets/images/trades/flooring-fitter.png'),
   gardener: require('@/assets/images/trades/gardener.png'),
   handyman: require('@/assets/images/trades/handyman.png'),
   heatingengineer: require('@/assets/images/trades/heating-engineer.png'),
   painterdecorator: require('@/assets/images/trades/painter-decorator.png'),
   painteranddecorator: require('@/assets/images/trades/painter-decorator.png'),
+  plumber: require('@/assets/images/trades/plumber.png'),
   upholsterer: require('@/assets/images/trades/upholsterer.png'),
 };
 

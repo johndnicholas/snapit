@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useState } from 'react';
 import {
     ActivityIndicator,
@@ -346,7 +347,10 @@ export default function SnapDetailScreen() {
                 accessibilityHint="Replaces company name, type, website, phone, email and description. Notes are kept."
                 style={({ pressed }) => [
                   styles.refreshButton,
-                  { opacity: isBusy && !extractionRunning ? 0.5 : pressed ? 0.7 : 1 },
+                  {
+                    backgroundColor: theme.highlight,
+                    opacity: isBusy && !extractionRunning ? 0.5 : pressed ? 0.7 : 1,
+                  },
                 ]}>
                 {extractionRunning ? (
                   <ActivityIndicator size="small" color="#ffffff" />
@@ -373,7 +377,7 @@ export default function SnapDetailScreen() {
                   }
                   style={({ pressed }) => [
                     styles.mapButton,
-                    { backgroundColor: theme.primary, opacity: pressed ? 0.7 : 1 },
+                    { backgroundColor: theme.highlight, opacity: pressed ? 0.7 : 1 },
                   ]}>
                   <ThemedText type="smallBold" style={{ color: theme.onPrimary }}>
                     Show on map
@@ -399,9 +403,11 @@ export default function SnapDetailScreen() {
                 {isSharing ? (
                   <ActivityIndicator size="small" color={theme.textSecondary} />
                 ) : (
-                  <ThemedText type="smallBold" themeColor="accent">
-                    Share
-                  </ThemedText>
+                  <SymbolView
+                    name={{ ios: 'square.and.arrow.up', android: 'share', web: 'share' }}
+                    size={20}
+                    tintColor={theme.accent}
+                  />
                 )}
               </Pressable>
               {contactButtons.map((button) => (
@@ -412,11 +418,19 @@ export default function SnapDetailScreen() {
                   accessibilityLabel={button.accessibilityLabel}
                   style={({ pressed }) => [
                     styles.actionButton,
-                    { backgroundColor: theme.primary, borderColor: theme.primary, opacity: pressed ? 0.7 : 1 },
+                    { backgroundColor: theme.highlight, borderColor: theme.highlight, opacity: pressed ? 0.7 : 1 },
                   ]}>
-                  <ThemedText type="smallBold" style={{ color: theme.onPrimary }}>
-                    {button.label}
-                  </ThemedText>
+                  <SymbolView
+                    name={
+                      button.key === 'email'
+                        ? { ios: 'envelope.fill', android: 'email', web: 'email' }
+                        : button.key === 'text'
+                          ? { ios: 'message.fill', android: 'sms', web: 'sms' }
+                          : { ios: 'phone.fill', android: 'phone', web: 'phone' }
+                    }
+                    size={20}
+                    tintColor={theme.onPrimary}
+                  />
                 </Pressable>
               ))}
             </ThemedView>
@@ -547,7 +561,7 @@ export default function SnapDetailScreen() {
                 style={({ pressed }) => [
                   styles.button,
                   {
-                    backgroundColor: theme.primary,
+                    backgroundColor: theme.highlight,
                     opacity: !isDirty || isBusy ? 0.4 : pressed ? 0.7 : 1,
                   },
                 ]}>
@@ -614,7 +628,6 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(31, 12, 14, 0.66)',
   },
   refreshIcon: {
     color: '#ffffff',
