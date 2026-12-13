@@ -228,6 +228,48 @@ export default function CompaniesScreen() {
             renderItem={({ item }) => <CompanyRow company={item} />}
           />
         )}
+
+        <ThemedView style={styles.bottomBar}>
+          <Pressable
+            onPress={() => router.push('/snaps')}
+            accessibilityRole="button"
+            accessibilityLabel="Snaps"
+            style={({ pressed }) => [styles.bottomTab, { opacity: pressed ? 0.65 : 1 }]}>
+            <ThemedText style={[styles.bottomTabIcon, { color: theme.textSecondary }]}>▤</ThemedText>
+          </Pressable>
+          <Pressable
+            onPress={() => router.push('/snaps?view=favourites')}
+            accessibilityRole="button"
+            accessibilityLabel="Favourites"
+            style={({ pressed }) => [styles.bottomTab, { opacity: pressed ? 0.65 : 1 }]}>
+            <Image source={require('@/assets/images/tabIcons/favourites.png')} contentFit="contain" style={styles.bottomTabImage} />
+          </Pressable>
+          <Pressable
+            onPress={() => router.push('/albums')}
+            accessibilityRole="button"
+            accessibilityLabel="Albums"
+            style={({ pressed }) => [styles.bottomTab, { opacity: pressed ? 0.65 : 1 }]}>
+            <Image source={require('@/assets/images/tabIcons/albums.png')} contentFit="contain" style={styles.bottomTabImage} />
+          </Pressable>
+          <Pressable
+            onPress={() => router.push('/snaps?view=map')}
+            accessibilityRole="button"
+            accessibilityLabel="Map"
+            style={({ pressed }) => [styles.bottomTab, { opacity: pressed ? 0.65 : 1 }]}>
+            <Image source={require('@/assets/images/tabIcons/map.png')} contentFit="contain" style={styles.bottomTabImage} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: true }}
+            accessibilityLabel="Search companies"
+            style={[styles.bottomTab, styles.bottomTabSelected]}>
+            <SymbolView
+              name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
+              size={22}
+              tintColor={theme.text}
+            />
+          </Pressable>
+        </ThemedView>
       </SafeAreaView>
     </ThemedView>
   );
@@ -384,4 +426,36 @@ const styles = StyleSheet.create({
   error: {
     marginBottom: Spacing.two,
   },
+  bottomBar: {
+    height: 74,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#E2DAD5',
+    paddingBottom: Spacing.one,
+    gap: Spacing.two,
+  },
+  bottomTab: {
+    flex: 1,
+    height: 60,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bottomTabSelected: {
+    height: 60,
+    paddingTop: 5,
+    backgroundColor: '#F3EBE5',
+    borderColor: '#E8DCD3',
+    borderWidth: 1,
+    borderRadius: 12,
+  },
+  bottomTabIcon: {
+    fontSize: 29,
+    lineHeight: 31,
+  },
+  bottomTabImage: {
+    width: 29,
+    height: 29,
+  },
+
 });

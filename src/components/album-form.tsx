@@ -150,11 +150,6 @@ export function AlbumForm({ visible, album, onClose, onSaved }: Props) {
                   </ThemedText>
                 )}
               </Pressable>
-              {!name.trim() && (
-                <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
-                  Enter a name to {album ? 'save' : 'create'} the album.
-                </ThemedText>
-              )}
             </ThemedView>
           </KeyboardAvoidingView>
         </SafeAreaView>
@@ -201,5 +196,4 @@ const styles = StyleSheet.create({
     minHeight: 48,
     justifyContent: 'center',
   },
-  hint: { textAlign: 'center' },
 });

@@ -23,7 +23,7 @@ import { ThemedView } from '@/components/themed-view';
 import { TradeImage } from '@/components/trade-image';
 import { FontFamily, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { addSnapToAlbum, listAlbums, listAlbumSnapIds, type Album } from '@/lib/albums';
+import { addSnapToAlbum, listAlbumCompanies, listAlbums, listAlbumSnapIds, type Album } from '@/lib/albums';
 import { useSession } from '@/lib/auth-context';
 import { listMySnapCompanies, searchCompanies, type Company } from '@/lib/companies';
 import { locationFromExif } from '@/lib/photo-location';
@@ -208,13 +208,14 @@ export default function SnapsScreen() {
   const theme = useTheme();
   const { session } = useSession();
   const userId = session?.user.id;
-  const { album: albumParam } = useLocalSearchParams<{ album?: string }>();
+  const { album: albumParam, view: viewParam } = useLocalSearchParams<{ album?: string; view?: string }>();
 
   const [snaps, setSnaps] = useState<Snap[]>([]);
   const [linkedCompanies, setLinkedCompanies] = useState<Map<string, Company>>(new Map());
   const [albums, setAlbums] = useState<Album[]>([]);
   const [albumFilter, setAlbumFilter] = useState<string | null>(albumParam ?? null);
   const [albumSnapIds, setAlbumSnapIds] = useState<Set<string> | null>(null);
+  const [albumCompanies, setAlbumCompanies] = useState<Company[]>([]);
   const [query, setQuery] = useState('');
   const [companyResults, setCompanyResults] = useState<Company[]>([]);
   const [isSearchingCompanies, setIsSearchingCompanies] = useState(false);
@@ -222,7 +223,9 @@ export default function SnapsScreen() {
   const [tradeFilter, setTradeFilter] = useState<string | null>(null);
   const [sortAscending, setSortAscending] = useState(true);
   const [filterMenu, setFilterMenu] = useState<FilterMenu>(null);
-  const [activeTab, setActiveTab] = useState<DirectoryTab>('directory');
+  const [activeTab, setActiveTab] = useState<DirectoryTab>(() =>
+    viewParam === 'favourites' ? 'favourites' : viewParam === 'map' ? 'map' : 'directory'
+  );
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -234,7 +237,10 @@ export default function SnapsScreen() {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setAlbumFilter(albumParam);
     }
-  }, [albumParam]);
+    if (viewParam === 'favourites' || viewParam === 'map') {
+      setActiveTab(viewParam);
+    }
+  }, [albumParam, viewParam]);
 
   useEffect(() => {
     const search = query.trim();
@@ -276,6 +282,14 @@ export default function SnapsScreen() {
         listAlbums(),
         albumFilter ? listAlbumSnapIds(albumFilter) : Promise.resolve(null),
       ]);
+      let albumCompaniesForFilter: Company[] = [];
+      if (albumFilter) {
+        try {
+          albumCompaniesForFilter = await listAlbumCompanies(albumFilter);
+        } catch (e) {
+          console.warn('Could not load companies associated with album', errorMessage(e));
+        }
+      }
       let companyLinks: { snapId: string; company: Company }[] = [];
       try {
         companyLinks = await listMySnapCompanies(allSnaps.map((snap) => snap.id));
@@ -287,6 +301,7 @@ export default function SnapsScreen() {
       setLinkedCompanies(new Map(companyLinks.map(({ snapId, company }) => [snapId, company])));
       setAlbums(allAlbums);
       setAlbumSnapIds(inAlbum ? new Set(inAlbum) : null);
+      setAlbumCompanies(albumCompaniesForFilter);
       if (albumFilter && !allAlbums.some((album) => album.id === albumFilter)) setAlbumFilter(null);
     } catch (e) {
       showError('Could not load snaps', errorMessage(e));
@@ -521,7 +536,9 @@ export default function SnapsScreen() {
             ? `No favourites in “${currentAlbum.name}”`
             : 'No favourites yet'
           : currentAlbum
-            ? `No snaps in “${currentAlbum.name}” yet`
+            ? albumCompanies.length
+              ? `No private snaps in “${currentAlbum.name}”`
+              : `No snaps in “${currentAlbum.name}” yet`
             : query.trim() || tradeFilter
               ? 'No matching snaps'
               : 'No snaps yet'}
@@ -529,9 +546,11 @@ export default function SnapsScreen() {
       <ThemedText type="small" themeColor="textSecondary" style={styles.centered}>
         {activeTab === 'favourites'
           ? 'Tap the star on any snap to add it to your favourites.'
-          : query.trim() || tradeFilter
-            ? 'Try changing your search or filters.'
-            : 'Take or choose a photo to add your first snap.'}
+          : currentAlbum && albumCompanies.length
+            ? 'Associated companies are shown above.'
+            : query.trim() || tradeFilter
+              ? 'Try changing your search or filters.'
+              : 'Take or choose a photo to add your first snap.'}
       </ThemedText>
     </ThemedView>
   );
@@ -680,6 +699,15 @@ export default function SnapsScreen() {
           </ThemedView>
         )}
 
+        {currentAlbum && albumCompanies.length > 0 && (
+          <ThemedView type="backgroundElement" style={styles.companySearchResults}>
+            <ThemedView style={styles.companyResultsHeading}>
+              <ThemedText type="smallBold">Companies in album</ThemedText>
+            </ThemedView>
+            {albumCompanies.map((company) => <CompanyRow key={company.id} company={company} />)}
+          </ThemedView>
+        )}
+
         {isLoading ? (
           <ThemedView style={styles.centerFill}>
             <ActivityIndicator color={theme.textSecondary} />
@@ -746,9 +774,6 @@ export default function SnapsScreen() {
               contentFit="contain"
               style={styles.bottomTabImage}
             />
-            <ThemedText type="smallBold" style={{ color: theme.textSecondary }}>
-              Albums
-            </ThemedText>
           </Pressable>
           <BottomTab
             iconSource={require('@/assets/images/tabIcons/map.png')}
@@ -756,6 +781,17 @@ export default function SnapsScreen() {
             selected={activeTab === 'map'}
             onPress={() => setActiveTab('map')}
           />
+          <Pressable
+            onPress={() => router.push('/companies')}
+            accessibilityRole="button"
+            accessibilityLabel="Search companies"
+            style={({ pressed }) => [styles.bottomTab, { opacity: pressed ? 0.65 : 1 }]}>
+            <SymbolView
+              name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
+              size={22}
+              tintColor={theme.textSecondary}
+            />
+          </Pressable>
         </ThemedView>
       </SafeAreaView>
     </ThemedView>
@@ -788,6 +824,7 @@ function BottomTab({
           borderColor: theme.backgroundSelected,
           borderWidth: 1,
           borderRadius: 12,
+          height: 60,
           paddingTop: 5,
         },
         { opacity: pressed ? 0.65 : 1 },
@@ -804,11 +841,6 @@ function BottomTab({
           {icon}
         </ThemedText>
       )}
-      <ThemedText
-        type="smallBold"
-        style={[styles.bottomTabLabel, { color: selected ? theme.text : theme.textSecondary }]}>
-        {label}
-      </ThemedText>
     </Pressable>
   );
 }
@@ -1042,10 +1074,6 @@ const styles = StyleSheet.create({
   bottomTabImage: {
     width: 29,
     height: 29,
-  },
-  bottomTabLabel: {
-    fontSize: 12,
-    lineHeight: 17,
   },
   scanButton: {
     flex: 1.35,

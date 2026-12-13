@@ -17,6 +17,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AlbumPicker } from '@/components/album-picker';
+import { AppFooter } from '@/components/app-footer';
 import { FavouriteStar } from '@/components/favourite-star';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -578,6 +579,8 @@ export default function SnapDetailScreen() {
           </ThemedView>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <AppFooter active="snaps" />
 
       <AlbumPicker
         visible={pickingAlbums}

@@ -1,5 +1,7 @@
 import { supabase } from '@/lib/supabase';
 
+import type { Company } from '@/lib/companies';
+
 export type Album = {
   id: string;
   name: string;
@@ -145,4 +147,82 @@ export async function setSnapAlbums(snapId: string, albumIds: string[]) {
       .in('album_id', toRemove);
     if (error) throw error;
   }
+}
+/** Associates a shared company with one of the signed-in user's albums. */
+export async function addCompanyToAlbum(albumId: string, companyId: string) {
+  const { error } = await supabase.rpc('add_company_to_album', {
+    p_album_id: albumId,
+    p_company_id: companyId,
+  });
+  if (error) throw error;
+}
+/** Returns the signed-in user's album IDs containing a shared company. */
+export async function listCompanyAlbumIds(companyId: string): Promise<string[]> {
+  const { data, error } = await supabase
+    .from('album_companies')
+    .select('album_id')
+    .eq('company_id', companyId)
+    .returns<{ album_id: string }[]>();
+  if (error) throw error;
+  return data.map((row) => row.album_id);
+}
+/** Lists global companies associated with one of the signed-in user's albums. */
+export async function listAlbumCompanies(albumId: string): Promise<Company[]> {
+  const { data: rpcData, error: rpcError } = await supabase.rpc('list_album_companies', {
+    p_album_id: albumId,
+  });
+  if (!rpcError && rpcData?.length) {
+    return (rpcData as {
+      id: string;
+      display_name: string;
+      company_type: string | null;
+      website: string | null;
+      phone: string | null;
+      email: string | null;
+      description: string | null;
+    }[]).map((row) => ({
+      id: row.id,
+      displayName: row.display_name,
+      companyType: row.company_type,
+      website: row.website,
+      phone: row.phone,
+      email: row.email,
+      description: row.description,
+    }));
+  }
+
+  const { data: links, error: linkError } = await supabase
+    .from('album_companies')
+    .select('company_id')
+    .eq('album_id', albumId)
+    .returns<{ company_id: string }[]>();
+  if (linkError) {
+    if (rpcError) throw rpcError;
+    throw linkError;
+  }
+  if (!links.length) return [];
+
+  const { data: rows, error: companyError } = await supabase
+    .from('companies')
+    .select('id, display_name, company_type, website, phone, email, description')
+    .in('id', links.map((link) => link.company_id))
+    .returns<{
+      id: string;
+      display_name: string;
+      company_type: string | null;
+      website: string | null;
+      phone: string | null;
+      email: string | null;
+      description: string | null;
+    }[]>();
+  if (companyError) throw companyError;
+  return rows.map((row) => ({
+    id: row.id,
+    displayName: row.display_name,
+    companyType: row.company_type,
+    website: row.website,
+    phone: row.phone,
+    email: row.email,
+    description: row.description,
+  }));
 }

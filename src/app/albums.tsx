@@ -20,7 +20,8 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { FontFamily, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { deleteAlbum, listAlbums, type Album } from '@/lib/albums';
+import { deleteAlbum, listAlbumCompanies, listAlbums, type Album } from '@/lib/albums';
+import type { Company } from '@/lib/companies';
 
 function errorMessage(e: unknown) {
   if (e instanceof Error) return e.message;
@@ -51,6 +52,7 @@ export default function AlbumsScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [albums, setAlbums] = useState<Album[]>([]);
+  const [companiesByAlbum, setCompaniesByAlbum] = useState<Map<string, Company[]>>(new Map());
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
@@ -61,7 +63,23 @@ export default function AlbumsScreen() {
 
   const load = useCallback(async () => {
     try {
-      setAlbums(await listAlbums());
+      const loadedAlbums = await listAlbums();
+      setAlbums(loadedAlbums);
+      const companyResults = await Promise.allSettled(
+        loadedAlbums.map(async (album) => [album.id, await listAlbumCompanies(album.id)] as const)
+      );
+      setCompaniesByAlbum(
+        new Map(
+          companyResults
+            .filter((result): result is PromiseFulfilledResult<readonly [string, Company[]]> => result.status === 'fulfilled')
+            .map((result) => result.value)
+        )
+      );
+      const failedCompanyLoad = companyResults.find((result) => result.status === 'rejected');
+      if (failedCompanyLoad?.status === 'rejected') {
+        showError('Could not load album companies', errorMessage(failedCompanyLoad.reason));
+      }
+
     } catch (e) {
       showError('Could not load albums', errorMessage(e));
     }
@@ -289,6 +307,11 @@ export default function AlbumsScreen() {
                 <ThemedText type="small" themeColor="textSecondary">
                   {item.snapCount} {item.snapCount === 1 ? 'snap' : 'snaps'}
                 </ThemedText>
+                {!!companiesByAlbum.get(item.id)?.length && (
+                  <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+                    {companiesByAlbum.get(item.id)!.map((company) => company.displayName).join(' · ')}
+                  </ThemedText>
+                )}
               </Pressable>
               <ThemedView style={styles.rowActions}>
                 <Pressable
@@ -321,7 +344,7 @@ export default function AlbumsScreen() {
         />
       )}
 
-      <ThemedView style={styles.bottomBar}>
+        <ThemedView style={[styles.bottomBar, { height: 74 + insets.bottom, paddingBottom: insets.bottom + Spacing.one }]}>
         <Pressable
           onPress={() => router.replace('/snaps')}
           accessibilityRole="button"
@@ -330,9 +353,13 @@ export default function AlbumsScreen() {
           <ThemedText style={{ color: theme.textSecondary, fontSize: 29, lineHeight: 31 }}>
             ▤
           </ThemedText>
-          <ThemedText type="smallBold" style={{ color: theme.textSecondary }}>
-            Snaps
-          </ThemedText>
+        </Pressable>
+        <Pressable
+          onPress={() => router.replace('/snaps?view=favourites')}
+          accessibilityRole="button"
+          accessibilityLabel="Favourites"
+          style={({ pressed }) => [styles.bottomTab, { opacity: pressed ? 0.65 : 1 }]}>
+          <Image source={require('@/assets/images/tabIcons/favourites.png')} contentFit="contain" style={styles.bottomTabImage} />
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -345,6 +372,8 @@ export default function AlbumsScreen() {
               borderColor: theme.backgroundSelected,
               borderWidth: 1,
               borderRadius: 12,
+              height: 60,
+              paddingTop: 5,
             },
           ]}>
           <Image
@@ -352,9 +381,20 @@ export default function AlbumsScreen() {
             contentFit="contain"
             style={styles.bottomTabImage}
           />
-          <ThemedText type="smallBold" style={{ color: theme.text }}>
-            Albums
-          </ThemedText>
+        </Pressable>
+        <Pressable
+          onPress={() => router.replace('/snaps?view=map')}
+          accessibilityRole="button"
+          accessibilityLabel="Map"
+          style={({ pressed }) => [styles.bottomTab, { opacity: pressed ? 0.65 : 1 }]}>
+          <Image source={require('@/assets/images/tabIcons/map.png')} contentFit="contain" style={styles.bottomTabImage} />
+        </Pressable>
+        <Pressable
+          onPress={() => router.replace('/companies')}
+          accessibilityRole="button"
+          accessibilityLabel="Search companies"
+          style={({ pressed }) => [styles.bottomTab, { opacity: pressed ? 0.65 : 1 }]}>
+          <SymbolView name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }} size={22} tintColor={theme.textSecondary} />
         </Pressable>
       </ThemedView>
 
