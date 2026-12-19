@@ -51,5 +51,5 @@ echo "==> npx eas-cli@latest build --platform $PLATFORM --profile development"
 echo "    When it finishes, answer Y when asked to install on the $( [ "$PLATFORM" = ios ] && echo 'iOS Simulator' || echo 'Android Emulator' )."
 npx eas-cli@latest build --platform "$PLATFORM" --profile development
 
-echo "==> npx expo start"
-npx expo start
+echo "==> npx expo start --dev-client"
+npx expo start --dev-client

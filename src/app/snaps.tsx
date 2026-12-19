@@ -17,6 +17,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FavouriteStar } from '@/components/favourite-star';
+import { SnapitBrand } from '@/components/snapit-brand';
 import { SnapsMap } from '@/components/snaps-map';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -581,16 +582,7 @@ export default function SnapsScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <ThemedView style={styles.header}>
-          <Pressable
-            onPress={() => router.replace('/menu' as Href)}
-            accessibilityRole="button"
-            accessibilityLabel="Go to main menu"
-            style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
-            <ThemedView style={styles.brandRow}>
-              <Image source={require('@/assets/snapit.png')} style={styles.brandMark} contentFit="contain" />
-              <ThemedText style={styles.brandName}>Snaps</ThemedText>
-            </ThemedView>
-          </Pressable>
+          <SnapitBrand title="Snaps" onPress={() => router.replace('/menu')} />
           <Pressable
             onPress={handleSignOut}
             disabled={isSigningOut}

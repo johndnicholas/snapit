@@ -60,6 +60,16 @@ npx tsc --noEmit
 npm run lint
 ```
 
+### Trade matching tests
+
+The Claude extraction function maps natural business-type wording to the nearest supported trade. Its deterministic matcher is tested separately from the Anthropic request:
+
+```bash
+deno test supabase/functions/extract-snap/trade-matching.test.ts
+```
+
+Deno is the runtime used by Supabase Edge Functions. The tests cover exact and case-insensitive matches, word-stem matching such as “carpet and rug cleaning” → “Carpet Cleaner”, connector words, unknown businesses, and empty values.
+
 ## iOS Simulator development build
 
 Log in to EAS:

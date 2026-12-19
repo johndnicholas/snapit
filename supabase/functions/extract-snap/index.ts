@@ -12,6 +12,7 @@
 // read and update their own snaps.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { nearestTrade } from './trade-matching.ts';
 
 const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages';
 const ANTHROPIC_VERSION = '2026-10-21';
@@ -121,10 +122,9 @@ shop front, sign, vehicle, flyer, advert, website screenshot or similar.
 
 Extract:
 - company_name: the company or business name.
-- company_type: the kind of business, chosen from the allowed list in the schema (e.g. "Plumber",
-  "Builder", "Gardener"). Pick the closest match; infer it from the name, logo, services, vehicle or
-  products shown if it isn't written explicitly. Use "Other" if it's clearly a business but nothing in
-  the list fits, and "Unknown" if you can't tell what kind of business it is.
+- company_type: the kind of business. Describe it naturally if needed (for example, "carpet and rug cleaning").
+  The server will map it to the nearest supported trade. Use "Other" if it is clearly a business but
+  no supported trade fits, and "Unknown" if you cannot tell what kind of business it is.
 - company_website: the company's website. Return it as written (e.g. "acme.co.uk" or "https://acme.co.uk").
 - company_phone: the company's main phone number, as written, including any country or area code.
   If both a landline and a mobile are shown, prefer the mobile.
@@ -142,7 +142,7 @@ const OUTPUT_SCHEMA = {
   type: 'object',
   properties: {
     company_name: { type: 'string' },
-    company_type: { type: 'string', enum: [...TRADE_NAMES, UNKNOWN_TYPE] },
+    company_type: { type: 'string' },
     company_website: { type: 'string' },
     company_phone: { type: 'string' },
     company_email: { type: 'string' },
@@ -191,14 +191,9 @@ function publishableKey(): string {
   return anon;
 }
 
-/**
- * Maps Claude's answer onto a name from the trades list. Matching ignores case, because
- * structured outputs don't guarantee the capitalisation of enum values.
- */
+/** Maps natural trade wording to the nearest supported trade. */
 function validTrade(value: string | null): string | null {
-  if (!value || value.toLowerCase() === UNKNOWN_TYPE.toLowerCase()) return null;
-  const match = TRADE_NAMES.find((name) => name.toLowerCase() === value.toLowerCase());
-  return match ?? 'Other';
+  return nearestTrade(value, TRADE_NAMES, UNKNOWN_TYPE);
 }
 
 /** Keeps the value only if it looks like an email address. */

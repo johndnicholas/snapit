@@ -47,3 +47,6 @@ example
 # generated native folders
 /ios
 /android
+
+# Keep the npm lockfile so native dependency versions are reproducible in EAS builds.
+!package-lock.json

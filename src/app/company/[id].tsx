@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useState } from 'react';
@@ -6,6 +5,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollVie
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppFooter } from '@/components/app-footer';
+import { SnapitBrand } from '@/components/snapit-brand';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { TradeImage } from '@/components/trade-image';
@@ -155,19 +155,9 @@ export default function CompanyDetailScreen() {
   return (
     <ThemedView style={styles.container}>
       <Stack.Screen options={{ headerShown: false }} />
-      <Pressable
-        onPress={() => router.replace('/menu')}
-        accessibilityRole="button"
-        accessibilityLabel="Go to main menu"
-        style={({ pressed }) => [
-          styles.topHeader,
-          { paddingTop: insets.top + Spacing.one, opacity: pressed ? 0.7 : 1 },
-        ]}>
-        <ThemedView style={styles.brandRow}>
-          <Image source={require('@/assets/snapit.png')} style={styles.brandMark} contentFit="contain" />
-          <ThemedText style={styles.brandName}>Company</ThemedText>
-        </ThemedView>
-      </Pressable>
+      <ThemedView style={[styles.topHeader, { paddingTop: insets.top + Spacing.one }]}>
+        <SnapitBrand title="Company" onPress={() => router.replace('/menu')} />
+      </ThemedView>
       <KeyboardAvoidingView
         style={styles.keyboardAvoider}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

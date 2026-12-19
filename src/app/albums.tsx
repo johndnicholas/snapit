@@ -16,6 +16,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AlbumForm } from '@/components/album-form';
+import { SnapitBrand } from '@/components/snapit-brand';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { FontFamily, MaxContentWidth, Spacing } from '@/constants/theme';
@@ -122,19 +123,9 @@ export default function AlbumsScreen() {
   return (
     <ThemedView style={styles.container}>
       <Stack.Screen options={{ headerShown: false }} />
-      <Pressable
-        onPress={() => router.replace('/menu' as Href)}
-        accessibilityRole="button"
-        accessibilityLabel="Go to main menu"
-        style={({ pressed }) => [
-          styles.topHeader,
-          { paddingTop: insets.top + Spacing.one, opacity: pressed ? 0.7 : 1 },
-        ]}>
-        <ThemedView style={styles.brandRow}>
-          <Image source={require('@/assets/snapit.png')} style={styles.brandMark} contentFit="contain" />
-          <ThemedText style={styles.brandName}>Albums</ThemedText>
-        </ThemedView>
-      </Pressable>
+      <ThemedView style={[styles.topHeader, { paddingTop: insets.top + Spacing.one }]}>
+        <SnapitBrand title="Albums" onPress={() => router.replace('/menu')} />
+      </ThemedView>
 
       <ThemedView style={[styles.filterRow, { display: 'none' }]}>
         <ThemedView style={[styles.searchBox, { backgroundColor: theme.backgroundElement }]}>

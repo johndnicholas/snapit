@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { SnapitBrand } from '@/components/snapit-brand';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { TradeImage } from '@/components/trade-image';
@@ -129,16 +130,7 @@ export default function CompaniesScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <ThemedView style={styles.header}>
-          <Pressable
-            onPress={() => router.replace('/menu' as Href)}
-            accessibilityRole="button"
-            accessibilityLabel="Go to main menu"
-            style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
-            <ThemedView style={styles.brandRow}>
-              <Image source={require('@/assets/snapit.png')} style={styles.brandMark} contentFit="contain" />
-              <ThemedText style={styles.brandName}>Companies</ThemedText>
-            </ThemedView>
-          </Pressable>
+          <SnapitBrand title="Companies" onPress={() => router.replace('/menu')} />
         </ThemedView>
 
         <ThemedView style={styles.filterRow}>
