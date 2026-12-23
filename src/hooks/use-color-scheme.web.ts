@@ -1,24 +1,4 @@
-import { useEffect, useState } from 'react';
-import { useColorScheme as useRNColorScheme } from 'react-native';
-
-/**
- * To support static rendering, this value needs to be re-calculated on the client side for web
- */
+/** SnapIt intentionally uses the light theme on web. */
 export function useColorScheme() {
-  const [hasHydrated, setHasHydrated] = useState(false);
-
-  // Switch from the server-safe light value to the browser scheme after hydration.
-  /* eslint-disable react-hooks/set-state-in-effect */
-  useEffect(() => {
-    setHasHydrated(true);
-  }, []);
-  /* eslint-enable react-hooks/set-state-in-effect */
-
-  const colorScheme = useRNColorScheme();
-
-  if (hasHydrated) {
-    return colorScheme;
-  }
-
-  return 'light';
+  return 'light' as const;
 }

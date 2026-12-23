@@ -143,7 +143,7 @@ export function AlbumForm({ visible, album, onClose, onSaved }: Props) {
                   { backgroundColor: theme.primary, opacity: !canSave ? 0.4 : pressed ? 0.7 : 1 },
                 ]}>
                 {isSaving ? (
-                  <ActivityIndicator color={theme.onPrimary} />
+                  <ActivityIndicator color={theme.onPrimaryIcon} />
                 ) : (
                   <ThemedText type="smallBold" style={{ color: theme.onPrimary }}>
                     {album ? 'Save changes' : 'Create album'}

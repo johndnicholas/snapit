@@ -221,7 +221,7 @@ export default function CompanyDetailScreen() {
                     ]}>
                     <ThemedText
                       style={{
-                        color: selectedAlbumId && associatedAlbumIds.has(selectedAlbumId) ? theme.accent : theme.onPrimary,
+                        color: selectedAlbumId && associatedAlbumIds.has(selectedAlbumId) ? theme.accent : theme.onPrimaryIcon,
                         fontSize: 25,
                         lineHeight: 28,
                       }}>
@@ -266,7 +266,7 @@ export default function CompanyDetailScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={`Email ${company.displayName}`}
                       style={({ pressed }) => [styles.actionButton, styles.filledActionButton, { backgroundColor: theme.highlight, borderColor: theme.highlight, opacity: pressed ? 0.7 : 1 }]}>
-                      <SymbolView name={{ ios: 'envelope.fill', android: 'email', web: 'email' }} size={20} tintColor={theme.onPrimary} />
+                      <SymbolView name={{ ios: 'envelope.fill', android: 'email', web: 'email' }} size={20} tintColor={theme.onPrimaryIcon} />
                     </Pressable>
                   )}
                   {companyPhone && isUkMobile(companyPhone) && (
@@ -275,7 +275,7 @@ export default function CompanyDetailScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={`Text ${company.displayName}`}
                       style={({ pressed }) => [styles.actionButton, styles.filledActionButton, { backgroundColor: theme.highlight, borderColor: theme.highlight, opacity: pressed ? 0.7 : 1 }]}>
-                      <SymbolView name={{ ios: 'message.fill', android: 'sms', web: 'sms' }} size={20} tintColor={theme.onPrimary} />
+                      <SymbolView name={{ ios: 'message.fill', android: 'sms', web: 'sms' }} size={20} tintColor={theme.onPrimaryIcon} />
                     </Pressable>
                   )}
                   {companyPhone && (
@@ -284,7 +284,7 @@ export default function CompanyDetailScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={`Call ${company.displayName}`}
                       style={({ pressed }) => [styles.actionButton, styles.filledActionButton, { backgroundColor: theme.highlight, borderColor: theme.highlight, opacity: pressed ? 0.7 : 1 }]}>
-                      <SymbolView name={{ ios: 'phone.fill', android: 'phone', web: 'phone' }} size={20} tintColor={theme.onPrimary} />
+                      <SymbolView name={{ ios: 'phone.fill', android: 'phone', web: 'phone' }} size={20} tintColor={theme.onPrimaryIcon} />
                     </Pressable>
                   )}
                 </ThemedView>
@@ -340,7 +340,7 @@ export default function CompanyDetailScreen() {
                         { backgroundColor: theme.primary, opacity: isSharing || !shareEmail.trim() ? 0.4 : pressed ? 0.7 : 1 },
                       ]}>
                       {isSharing ? (
-                        <ActivityIndicator color={theme.onPrimary} />
+                        <ActivityIndicator color={theme.onPrimaryIcon} />
                       ) : (
                         <ThemedText style={{ color: theme.onPrimary }}>Share details</ThemedText>
                       )}

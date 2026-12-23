@@ -3,6 +3,8 @@ import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AccountButton } from '@/components/account-button';
+import { AnimatedIcon } from '@/components/animated-icon';
 import { SnapitBrand } from '@/components/snapit-brand';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -17,6 +19,7 @@ export default function MenuScreen() {
       <SafeAreaView style={styles.safeArea}>
         <ThemedView style={styles.header}>
           <SnapitBrand />
+          <AccountButton />
         </ThemedView>
 
         <ThemedView style={styles.menu}>
@@ -29,12 +32,12 @@ export default function MenuScreen() {
               { backgroundColor: theme.highlight, opacity: pressed ? 0.7 : 1 },
             ]}>
             <ThemedView style={styles.menuTitleRow}>
-              <ThemedText style={{ color: theme.onPrimary, fontSize: 36, lineHeight: 42 }}>▤</ThemedText>
-              <ThemedText type="subtitle" style={{ color: theme.onPrimary }}>
+              <ThemedText style={{ color: theme.onPrimaryIcon, fontSize: 36, lineHeight: 42 }}>▤</ThemedText>
+              <ThemedText type="subtitle" style={{ color: theme.onPrimaryIcon }}>
                 My Snaps
               </ThemedText>
             </ThemedView>
-            <ThemedText style={{ color: theme.onPrimary }}>
+            <ThemedText style={{ color: theme.onPrimaryIcon }}>
               View and manage your saved photos
             </ThemedText>
           </Pressable>
@@ -56,14 +59,17 @@ export default function MenuScreen() {
               <SymbolView
                 name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
                 size={36}
-                tintColor={theme.onPrimary}
+                tintColor={theme.onPrimaryIcon}
               />
-              <ThemedText type="subtitle" style={{ color: theme.onPrimary }}>
+              <ThemedText type="subtitle" style={{ color: theme.onPrimaryIcon }}>
                 Search
               </ThemedText>
             </ThemedView>
-            <ThemedText style={{ color: theme.onPrimary }}>Find shared company details</ThemedText>
+            <ThemedText style={{ color: theme.onPrimaryIcon }}>Find shared company details</ThemedText>
           </Pressable>
+        </ThemedView>
+        <ThemedView style={[styles.logoFooter, styles.logoFooterLarge]}>
+          <AnimatedIcon />
         </ThemedView>
       </SafeAreaView>
     </ThemedView>
@@ -77,14 +83,28 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: MaxContentWidth,
     paddingHorizontal: Spacing.four,
-    justifyContent: 'center',
+    paddingTop: Spacing.four,
+    justifyContent: 'flex-start',
     gap: Spacing.five,
   },
-  header: { alignItems: 'center', gap: Spacing.two },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+    width: '100%',
+  },
   logo: {
     width: 256,
     height: 256,
     borderRadius: 128,
+  },
+  logoFooter: {
+    alignItems: 'center',
+    marginTop: Spacing.two + 40,
+  },
+  logoFooterLarge: {
+    transform: [{ scale: 1.25 }],
   },
   menu: { gap: Spacing.three },
   menuTitleRow: {

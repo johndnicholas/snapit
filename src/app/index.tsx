@@ -369,7 +369,7 @@ export default function HomeScreen() {
                   { backgroundColor: theme.primary, opacity: !canSubmit ? 0.4 : pressed ? 0.7 : 1 },
                 ]}>
                 {isSubmitting ? (
-                  <ActivityIndicator color={theme.onPrimary} />
+                  <ActivityIndicator color={theme.onPrimaryIcon} />
                 ) : (
                   <ThemedText style={[styles.buttonText, { color: theme.onPrimary }]}>
                     {buttonLabel}

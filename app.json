@@ -6,7 +6,7 @@
     "orientation": "default",
     "icon": "./assets/snapit.png",
     "scheme": "snapit",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "ios": {
       "icon": "./assets/snapit.icon",
       "bundleIdentifier": "com.john-nicholas.snapit",

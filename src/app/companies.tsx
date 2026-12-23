@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AccountButton } from '@/components/account-button';
 import { SnapitBrand } from '@/components/snapit-brand';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -131,6 +132,7 @@ export default function CompaniesScreen() {
       <SafeAreaView style={styles.safeArea}>
         <ThemedView style={styles.header}>
           <SnapitBrand title="Companies" onPress={() => router.replace('/menu')} />
+          <AccountButton />
         </ThemedView>
 
         <ThemedView style={styles.filterRow}>
@@ -283,6 +285,9 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.one,
     marginBottom: Spacing.three,
     gap: Spacing.one,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   brandRow: {
     flexDirection: 'row',

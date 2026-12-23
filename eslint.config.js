@@ -10,5 +10,9 @@ module.exports = defineConfig([
       // Expo resolves this import to .native.ts or .web.ts at bundle time.
       'import/ignore': ['^@/lib/supabase$'],
     },
+    rules: {
+      // React Native's Flow-annotated entry file is not parseable by eslint-plugin-import.
+      'import/namespace': 'off',
+    },
   },
 ]);

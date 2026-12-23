@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AccountButton } from '@/components/account-button';
 import { FavouriteStar } from '@/components/favourite-star';
 import { SnapitBrand } from '@/components/snapit-brand';
 import { SnapsMap } from '@/components/snaps-map';
@@ -37,7 +38,6 @@ import {
     uploadSnap,
     type Snap,
 } from '@/lib/snaps';
-import { supabase } from '@/lib/supabase';
 
 const MAX_BATCH_SIZE = 5;
 
@@ -230,7 +230,6 @@ export default function SnapsScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-  const [isSigningOut, setIsSigningOut] = useState(false);
 
   useEffect(() => {
     if (albumParam) {
@@ -509,13 +508,6 @@ export default function SnapsScreen() {
     }
   };
 
-  const handleSignOut = async () => {
-    setIsSigningOut(true);
-    const { error } = await supabase.auth.signOut();
-    setIsSigningOut(false);
-    if (error) showError('Sign out failed', error.message);
-  };
-
   const openAddMenu = () => {
     if (Platform.OS === 'web') {
       void addSnap('library');
@@ -583,16 +575,7 @@ export default function SnapsScreen() {
       <SafeAreaView style={styles.safeArea}>
         <ThemedView style={styles.header}>
           <SnapitBrand title="Snaps" onPress={() => router.replace('/menu')} />
-          <Pressable
-            onPress={handleSignOut}
-            disabled={isSigningOut}
-            accessibilityRole="button"
-            accessibilityLabel="Sign out"
-            style={({ pressed }) => [styles.userBadge, { opacity: isSigningOut ? 0.45 : pressed ? 0.7 : 1 }]}>
-            <ThemedText type="smallBold">
-              {(session?.user.email?.trim().charAt(0) || 'S').toUpperCase()}
-            </ThemedText>
-          </Pressable>
+          <AccountButton />
         </ThemedView>
 
         <ThemedView style={styles.searchRow}>
@@ -623,7 +606,7 @@ export default function SnapsScreen() {
             <Image
               source={require('@/assets/images/tabIcons/camera.png')}
               contentFit="contain"
-              style={[styles.cameraButtonImage, { tintColor: theme.onPrimary }]}
+              style={[styles.cameraButtonImage, { tintColor: theme.onPrimaryIcon }]}
             />
           </Pressable>
         </ThemedView>
@@ -870,14 +853,6 @@ const styles = StyleSheet.create({
     fontSize: 25,
     letterSpacing: -0.8,
     paddingLeft: 6,
-  },
-  userBadge: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FBE6D7',
   },
   searchRow: {
     flexDirection: 'row',

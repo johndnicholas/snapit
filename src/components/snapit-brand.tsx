@@ -46,6 +46,8 @@ const styles = StyleSheet.create({
   wordmark: {
     fontFamily: FontFamily.bold,
     fontSize: 25,
+    lineHeight: 32,
+    includeFontPadding: true,
     letterSpacing: -0.8,
     paddingLeft: 6,
   },

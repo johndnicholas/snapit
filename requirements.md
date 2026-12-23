@@ -21,20 +21,20 @@ Last updated: 5 December 2026.
 
 ## Look and feel
 
-- **R25.** Visual style: modern and warm, with **ox-red** and **burnt-orange** highlights (`src/constants/theme.ts`).
+- **R25.** Visual style: modern and warm, using the **SnapIt logo orange** (`#FF6500`) for primary buttons, selected states, icons, stars and interactive accents (`src/constants/theme.ts`).
 
   | Role | Light | Dark | Used for |
   | --- | --- | --- | --- |
-  | `primary` (ox red) | `#7A1F2B` | `#B8323F` | Main buttons, selected chips and view switch, album checkboxes, map pins |
-  | `onPrimary` | `#FFFFFF` | `#FFFFFF` | Text and spinners on primary |
-  | `accent` (burnt orange, text-safe) | `#A34200` | `#F08A3C` | Links and highlighted text |
-  | `highlight` (burnt orange) | `#CC5500` | `#F08A3C` | Favourite stars, favourite map pins, logo gradient |
+  | `primary` / `highlight` | `#FF6500` | `#FF6500` | Main buttons, account icons, selected chips and view switch, album checkboxes, stars and map pins |
+  | `onPrimary` | `#1F1412` | `#1F1412` | Text on logo-orange buttons |
+  | `onPrimaryIcon` | `#FFFFFF` | `#FFFFFF` | Icons and spinners inside logo-orange buttons |
+  | `accent` | `#FF6500` | `#FF6500` | Links and interactive icons |
   | `accentSoft` | `#F8E4D5` | `#3A2418` | Album chips on the snap detail screen |
   | `danger` | `#B3261E` | `#F2726B` | Errors and Delete |
   | Backgrounds / text | Warm off-white `#FBF7F4`, cards `#F3EBE5`, text `#1F1412` | Warm near-black `#141011`, cards `#221A19`, text `#F6EEE9` | |
 
-  - All text/background pairs meet WCAG AA (4.5:1), checked for both modes. Ox red in dark mode is used only as a button colour (white text on it is 5.9:1) or for large text.
-  - Logo and splash screen use an ox-red to burnt-orange gradient / ox-red background.
+  - All text/background pairs meet WCAG AA (4.5:1), checked for both modes. Dark text is used on the logo-orange buttons for contrast.
+  - The logo and splash screen use `#FF6500`; all primary buttons and interactive icons use the same logo orange.
   - Buttons and text fields have 12 pt rounded corners; navigation headers have no shadow and use the app's colours.
 - **R27.** The app rotates (portrait and landscape; `"orientation": "default"` in `app.json`, applied by the next build):
   - Login screen scrolls when it doesn't fit, e.g. landscape with the keyboard open.

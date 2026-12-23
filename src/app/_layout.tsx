@@ -7,7 +7,6 @@ import {
 } from '@expo-google-fonts/geist';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { Colors, FontFamily } from '@/constants/theme';
@@ -66,7 +65,7 @@ function RootNavigator() {
       {/* Signed in: when the session appears, the router redirects to the top-level menu.
           Signing out sends the user back to index. */}
       <Stack.Protected guard={isSignedIn}>
-        <Stack.Screen name="menu" />
+        <Stack.Screen name="profile" options={{ headerShown: false }} />
         <Stack.Screen name="snaps" />
         <Stack.Screen
           name="snap/[id]"
@@ -88,7 +87,7 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const colorScheme = 'light';
 
   // Load Geist before showing any screens. If loading fails, carry on with the system font.
   const [fontsLoaded, fontError] = useFonts({

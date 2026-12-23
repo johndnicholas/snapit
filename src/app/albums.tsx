@@ -15,6 +15,7 @@ import {
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AccountButton } from '@/components/account-button';
 import { AlbumForm } from '@/components/album-form';
 import { SnapitBrand } from '@/components/snapit-brand';
 import { ThemedText } from '@/components/themed-text';
@@ -125,6 +126,7 @@ export default function AlbumsScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <ThemedView style={[styles.topHeader, { paddingTop: insets.top + Spacing.one }]}>
         <SnapitBrand title="Albums" onPress={() => router.replace('/menu')} />
+        <AccountButton />
       </ThemedView>
 
       <ThemedView style={[styles.filterRow, { display: 'none' }]}>
@@ -239,7 +241,7 @@ export default function AlbumsScreen() {
                     styles.addAlbumButton,
                     { backgroundColor: theme.highlight, opacity: pressed ? 0.7 : 1 },
                   ]}>
-                  <ThemedText style={{ color: theme.onPrimary, fontSize: 25, lineHeight: 28 }}>+</ThemedText>
+                  <ThemedText style={{ color: theme.onPrimaryIcon, fontSize: 25, lineHeight: 28 }}>+</ThemedText>
                 </Pressable>
               </ThemedView>
               {sortMenuOpen && (
@@ -412,9 +414,11 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   topHeader: {
-    paddingTop: 12,
     paddingHorizontal: Spacing.four,
     paddingBottom: Spacing.two,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   brandRow: {
     flexDirection: 'row',

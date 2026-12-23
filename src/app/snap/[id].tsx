@@ -430,7 +430,7 @@ export default function SnapDetailScreen() {
                           : { ios: 'phone.fill', android: 'phone', web: 'phone' }
                     }
                     size={20}
-                    tintColor={theme.onPrimary}
+                    tintColor={theme.onPrimaryIcon}
                   />
                 </Pressable>
               ))}
@@ -567,7 +567,7 @@ export default function SnapDetailScreen() {
                   },
                 ]}>
                 {isSaving ? (
-                  <ActivityIndicator color={theme.onPrimary} />
+                  <ActivityIndicator color={theme.onPrimaryIcon} />
                 ) : (
                   <ThemedText style={[styles.buttonText, { color: theme.onPrimary }]}>
                     Save

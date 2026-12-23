@@ -13,14 +13,16 @@ export const Colors = {
     backgroundElement: '#F3EBE5',
     backgroundSelected: '#E8DCD3',
     textSecondary: '#6B5A53',
-    /** Ox red: primary buttons, selected states. */
-    primary: '#7A1F2B',
-    /** Text and icons on top of `primary`. */
-    onPrimary: '#FFFFFF',
-    /** Burnt orange for links and highlighted text (text-safe shade). */
-    accent: '#A34200',
-    /** Brand burnt orange for icons, stars and decorative highlights. */
-    highlight: '#CC5500',
+    /** Logo orange: primary buttons and selected states. */
+    primary: '#FF6500',
+    /** Dark text on logo-orange buttons. */
+    onPrimary: '#1F1412',
+    /** White icon and spinner color on logo-orange buttons. */
+    onPrimaryIcon: '#FFFFFF',
+    /** Logo orange for links and interactive icons. */
+    accent: '#FF6500',
+    /** Logo orange for icons, stars and decorative highlights. */
+    highlight: '#FF6500',
     /** Soft burnt-orange tint for badges and chips. */
     accentSoft: '#F8E4D5',
     danger: '#B3261E',
@@ -31,10 +33,10 @@ export const Colors = {
     backgroundElement: '#221A19',
     backgroundSelected: '#3A2D2A',
     textSecondary: '#B8A79F',
-    primary: '#B8323F',
-    onPrimary: '#FFFFFF',
-    accent: '#F08A3C',
-    highlight: '#F08A3C',
+    primary: '#FF6500',
+    onPrimary: '#1F1412',
+    onPrimaryIcon: '#FFFFFF',
+    accent: '#FF6500',
     accentSoft: '#3A2418',
     danger: '#F2726B',
   },

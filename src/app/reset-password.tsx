@@ -1,15 +1,15 @@
-import { SymbolView } from 'expo-symbols';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
+    ActivityIndicator,
+    KeyboardAvoidingView,
+    Platform,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -311,7 +311,7 @@ export default function ResetPasswordScreen() {
                       },
                     ]}>
                     {isSaving ? (
-                      <ActivityIndicator color={theme.onPrimary} />
+                      <ActivityIndicator color={theme.onPrimaryIcon} />
                     ) : (
                       <ThemedText style={[styles.buttonText, { color: theme.onPrimary }]}>
                         Update password
