@@ -570,11 +570,13 @@ export default function SnapsScreen() {
         ? ['All albums', ...albums.map((album) => album.name)]
         : ['A–Z', 'Z–A'];
 
+  const pageTitle = activeTab === 'favourites' ? 'Favourites' : activeTab === 'map' ? 'Locations' : 'Snaps';
+
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <ThemedView style={styles.header}>
-          <SnapitBrand title="Snaps" onPress={() => router.replace('/menu')} />
+          <SnapitBrand title={pageTitle} onPress={() => router.replace('/menu')} />
           <AccountButton />
         </ThemedView>
 

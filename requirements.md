@@ -215,13 +215,14 @@ Last updated: 5 December 2026.
 
 ## Open items
 
-- [ ] Run the migrations in Supabase, in order: `email_exists`, `profiles`, `snaps_storage`, `table_grants`, `snap_extraction`, `snap_location`, `snap_company_type`, `albums`, `snap_favourite`, `snap_company_email`, `snap_image_md5`, `snap_image_md5_lookup`, `company_master`, `company_match_preflight`.
+- [ ] Run the migrations in Supabase, in order: `email_exists`, `profiles`, `snaps_storage`, `table_grants`, `snap_extraction`, `snap_location`, `snap_company_type`, `albums`, `snap_favourite`, `snap_company_email`, `snap_image_md5`, `snap_image_md5_lookup`, `company_master`, `company_match_preflight`, `account_deletion`.
 - [ ] Backfill existing snaps into the company master after reviewing ambiguous name/phone/email matches.
 - [x] Implement the shared company master, normalized matching, company search, metadata sharing, and extraction linking.
 - [x] Implement post-upload `image_md5` lookup so duplicate uploads reuse the existing snap row and delete the temporary duplicate object.
 - [ ] Make a new development build after adding `expo-crypto` for native image hashing.
 - [ ] Decide whether to backfill `image_md5` for snaps uploaded before the hash migration.
 - [ ] Redeploy the `extract-snap` Edge Function after each change to its code (latest change: company email).
+- [ ] Deploy the `delete-account` Edge Function after running the account deletion migration.
 - [ ] Deploy the `extract-snap` Edge Function and set the `ANTHROPIC_API_KEY` secret.
 - [x] Install the photo picker (`expo-image-picker`) and make a new development build (EAS cloud build, because the local Xcode 26.3 is older than the 26.4 that SDK 58 needs).
 - [ ] Decide on email confirmation for production and configure custom SMTP.

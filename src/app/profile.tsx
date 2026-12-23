@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AccountButton } from '@/components/account-button';
@@ -10,6 +10,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { deleteAccount } from '@/lib/account';
 import { useSession } from '@/lib/auth-context';
 import { supabase } from '@/lib/supabase';
 
@@ -17,6 +18,8 @@ export default function ProfileScreen() {
   const theme = useTheme();
   const { session } = useSession();
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [isDeleteModalVisible, setIsDeleteModalVisible] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleSignOut = async () => {
@@ -29,6 +32,19 @@ export default function ProfileScreen() {
       return;
     }
     router.replace('/');
+  };
+
+  const handleDeleteAccount = async () => {
+    setIsDeleting(true);
+    setError(null);
+    try {
+      await deleteAccount();
+      await supabase.auth.signOut();
+      router.replace('/');
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : String(deleteError));
+      setIsDeleting(false);
+    }
   };
 
   return (
@@ -65,21 +81,78 @@ export default function ProfileScreen() {
 
           <Pressable
             onPress={handleSignOut}
-            disabled={isSigningOut}
+            disabled={isSigningOut || isDeleting}
             accessibilityRole="button"
             accessibilityLabel="Log out"
             style={({ pressed }) => [
               styles.logoutButton,
-              { backgroundColor: theme.highlight, opacity: isSigningOut ? 0.4 : pressed ? 0.7 : 1 },
+              { backgroundColor: theme.highlight, opacity: isSigningOut || isDeleting ? 0.4 : pressed ? 0.7 : 1 },
             ]}>
             {isSigningOut ? (
               <ActivityIndicator color={theme.onPrimaryIcon} />
             ) : (
-              <ThemedText type="smallBold" style={[styles.logoutText, { color: theme.onPrimaryIcon }]}>Log out</ThemedText>
+              <ThemedText type="smallBold" style={[styles.logoutText, { color: theme.onPrimaryIcon }]}>
+                Log out
+              </ThemedText>
             )}
+          </Pressable>
+
+          <Pressable
+            onPress={() => setIsDeleteModalVisible(true)}
+            disabled={isSigningOut || isDeleting}
+            accessibilityRole="button"
+            accessibilityLabel="Close my account"
+            style={({ pressed }) => [
+              styles.closeAccountButton,
+              { borderColor: theme.danger, opacity: isSigningOut || isDeleting ? 0.4 : pressed ? 0.7 : 1 },
+            ]}>
+            <ThemedText type="smallBold" style={{ color: theme.danger }}>
+              Close my account
+            </ThemedText>
           </Pressable>
         </ThemedView>
       </SafeAreaView>
+
+      <Modal
+        visible={isDeleteModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!isDeleting) setIsDeleteModalVisible(false);
+        }}>
+        <ThemedView style={styles.modalBackdrop}>
+          <ThemedView type="backgroundElement" style={styles.modalCard}>
+            <ThemedText type="subtitle">Are you sure?</ThemedText>
+            <ThemedText type="small">
+              This permanently deletes your login account, all of your snaps and stored images, your albums and album links. Shared company records are kept for other users.
+            </ThemedText>
+            <ThemedView style={styles.modalActions}>
+              <Pressable
+                onPress={() => setIsDeleteModalVisible(false)}
+                disabled={isDeleting}
+                style={({ pressed }) => [styles.modalButton, { opacity: isDeleting ? 0.4 : pressed ? 0.7 : 1 }]}>
+                <ThemedText type="smallBold">Cancel</ThemedText>
+              </Pressable>
+              <Pressable
+                onPress={handleDeleteAccount}
+                disabled={isDeleting}
+                style={({ pressed }) => [
+                  styles.modalButton,
+                  styles.destructiveButton,
+                  { backgroundColor: theme.danger, opacity: isDeleting ? 0.4 : pressed ? 0.7 : 1 },
+                ]}>
+                {isDeleting ? (
+                  <ActivityIndicator color={theme.onPrimaryIcon} />
+                ) : (
+                  <ThemedText type="smallBold" style={{ color: theme.onPrimaryIcon }}>
+                    Close account
+                  </ThemedText>
+                )}
+              </Pressable>
+            </ThemedView>
+          </ThemedView>
+        </ThemedView>
+      </Modal>
     </ThemedView>
   );
 }
@@ -116,7 +189,42 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonText: { fontWeight: '600' },
   logoutText: { fontSize: 17, lineHeight: 24 },
+  closeAccountButton: {
+    width: '100%',
+    height: 48,
+    borderWidth: 1,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalBackdrop: {
+    flex: 1,
+    padding: Spacing.four,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(31, 20, 18, 0.45)',
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 480,
+    borderRadius: Spacing.four,
+    padding: Spacing.four,
+    gap: Spacing.three,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+    justifyContent: 'flex-end',
+  },
+  modalButton: {
+    minWidth: 100,
+    minHeight: 44,
+    borderRadius: 12,
+    paddingHorizontal: Spacing.three,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  destructiveButton: {},
   error: { textAlign: 'center' },
 });

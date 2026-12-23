@@ -57,3 +57,32 @@ Notes:
 2) Supabase is me@john-nicholas.co.uk
 3) Expo is....?
 4) Apple appstore is john_d_nicholas@hotmail.com
+
+## Closing an account
+
+The account page includes **Close my account**. The action first shows an **Are you sure?** confirmation modal before it can run.
+
+After confirmation, SnapIt calls the protected `delete-account` Supabase Edge Function. The function verifies the signed-in user and permanently removes:
+
+- The Supabase Auth login account.
+- The user’s profile record.
+- The user’s private snap database rows.
+- The user’s private snap image files in Supabase Storage.
+- The user’s albums and album-to-snap links.
+- The user’s company memberships and snap-company links.
+
+Shared company master records and metadata are retained for other users. If the deleted user created a shared company, ownership is cleared rather than deleting the shared company.
+
+This action cannot be undone. The account deletion migration must be applied before deploying the function:
+
+```text
+supabase/migrations/20261205110000_account_deletion.sql
+```
+
+Deploy the function with:
+
+```bash
+npx supabase functions deploy delete-account --project-ref YOUR_PROJECT_REF
+```
+
+The function uses Supabase’s server-side `SUPABASE_SERVICE_ROLE_KEY`, which remains inside the Edge Function environment and is never included in the mobile app.
