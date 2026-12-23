@@ -12,7 +12,7 @@
 // read and update their own snaps.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { nearestTrade } from './trade-matching.ts';
+import { nearestTrade } from './trade-matching.js';
 
 const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages';
 const ANTHROPIC_VERSION = '2026-10-21';

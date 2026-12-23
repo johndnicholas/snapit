@@ -1,4 +1,4 @@
-import { nearestTrade } from './trade-matching.ts';
+import { nearestTrade } from './trade-matching.js';
 
 const TRADES = [
   'Builder',

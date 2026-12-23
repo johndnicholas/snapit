@@ -98,6 +98,18 @@ export default function ProfileScreen() {
           </Pressable>
 
           <Pressable
+            onPress={() => router.push('/terms')}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.termsButton,
+              { backgroundColor: theme.highlight, opacity: pressed ? 0.7 : 1 },
+            ]}>
+            <ThemedText type="smallBold" style={{ color: theme.onPrimaryIcon }}>
+              Terms and Conditions
+            </ThemedText>
+          </Pressable>
+
+          <Pressable
             onPress={() => setIsDeleteModalVisible(true)}
             disabled={isSigningOut || isDeleting}
             accessibilityRole="button"
@@ -190,6 +202,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   logoutText: { fontSize: 17, lineHeight: 24 },
+  termsButton: {
+    width: '100%',
+    height: 48,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   closeAccountButton: {
     width: '100%',
     height: 48,

@@ -1,0 +1,243 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: SnapIt API, ingestion queue, account deletion, and extraction workers.
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: snapit
+  EnvironmentName:
+    Type: String
+    Default: dev
+  CognitoUserPoolId:
+    Type: String
+    Default: '{{resolve:ssm:/snapit/cognito/user-pool-id-dev}}'
+  CognitoUserPoolClientId:
+    Type: String
+    Default: '{{resolve:ssm:/snapit/cognito/client-id-dev}}'
+  DatabaseClusterArn:
+    Type: String
+    Default: '{{resolve:ssm:/snapit/database/cluster-arn-dev}}'
+  DatabaseSecretArn:
+    Type: String
+    Default: '{{resolve:ssm:/snapit/database/secret-arn-dev}}'
+  SnapBucketName:
+    Type: String
+    Default: snapit-user-snaps-dev
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Architectures:
+      - arm64
+    MemorySize: 1024
+    Timeout: 30
+    Tracing: Active
+    Environment:
+      Variables:
+        ENVIRONMENT_NAME: !Sub ${ProjectName}-${EnvironmentName}
+        SNAP_BUCKET_NAME: !Ref SnapBucketName
+        DATABASE_CLUSTER_ARN: !Ref DatabaseClusterArn
+        DATABASE_SECRET_ARN: !Ref DatabaseSecretArn
+        DATABASE_SCHEMA: "snapit-dev"
+
+Resources:
+  SnapIngestionDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub ${ProjectName}-snap-ingestion-dlq-${EnvironmentName}
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+
+  SnapIngestionQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub ${ProjectName}-snap-ingestion-${EnvironmentName}
+      VisibilityTimeout: 900
+      MessageRetentionPeriod: 345600
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt SnapIngestionDLQ.Arn
+        maxReceiveCount: 5
+      SqsManagedSseEnabled: true
+
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      Name: !Sub ${ProjectName}-api-${EnvironmentName}
+      StageName: v1
+      CorsConfiguration:
+        AllowOrigins:
+          - '*'
+        AllowHeaders:
+          - authorization
+          - content-type
+          - x-amz-date
+        AllowMethods:
+          - GET
+          - POST
+          - PATCH
+          - DELETE
+      Auth:
+        Authorizers:
+          CognitoJwt:
+            Identity:
+              Headers:
+                - Authorization
+            JwtConfiguration:
+              issuer: !Sub https://cognito-idp.${AWS::Region}.amazonaws.com/${CognitoUserPoolId}
+              audience:
+                - !Ref CognitoUserPoolClientId
+        DefaultAuthorizer: CognitoJwt
+
+  DataApiPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: !Sub ${ProjectName}-data-api-${EnvironmentName}
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action:
+              - rds-data:ExecuteStatement
+              - rds-data:BatchExecuteStatement
+              - rds-data:BeginTransaction
+              - rds-data:CommitTransaction
+              - rds-data:RollbackTransaction
+            Resource: !Ref DatabaseClusterArn
+          - Effect: Allow
+            Action: secretsmanager:GetSecretValue
+            Resource: !Ref DatabaseSecretArn
+
+  UploadSessionFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub ${ProjectName}-upload-session-${EnvironmentName}
+      CodeUri: ../lambdas/
+      Handler: upload-session.handler
+      Policies:
+        - !Ref DataApiPolicy
+        - S3CrudPolicy:
+            BucketName: !Ref SnapBucketName
+        - AWSSecretsManagerGetSecretValuePolicy:
+            SecretArn: !Ref DatabaseSecretArn
+      Events:
+        UploadSession:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /snaps/uploads
+            Method: POST
+
+  CompleteUploadFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub ${ProjectName}-complete-upload-${EnvironmentName}
+      CodeUri: ../lambdas/
+      Policies:
+        - !Ref DataApiPolicy
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt SnapIngestionQueue.QueueName
+        - S3ReadPolicy:
+            BucketName: !Ref SnapBucketName
+        - AWSSecretsManagerGetSecretValuePolicy:
+            SecretArn: !Ref DatabaseSecretArn
+      Environment:
+        Variables:
+          INGESTION_QUEUE_URL: !Ref SnapIngestionQueue
+      Events:
+        CompleteUpload:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /snaps/uploads/{uploadId}/complete
+            Method: POST
+
+  SnapIngestionFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub ${ProjectName}-snap-ingestion-${EnvironmentName}
+      CodeUri: ../lambdas/
+      MemorySize: 2048
+      Timeout: 900
+      Policies:
+        - !Ref DataApiPolicy
+        - S3CrudPolicy:
+            BucketName: !Ref SnapBucketName
+        - AWSSecretsManagerGetSecretValuePolicy:
+            SecretArn: !Ref DatabaseSecretArn
+        - AWSSecretsManagerGetSecretValuePolicy:
+            SecretArn:
+              Fn::ImportValue: !Sub ${ProjectName}-anthropic-secret-arn-${EnvironmentName}
+      Events:
+        IngestionQueue:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt SnapIngestionQueue.Arn
+            BatchSize: 1
+            FunctionResponseTypes:
+              - ReportBatchItemFailures
+
+  DeleteAccountFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub ${ProjectName}-delete-account-${EnvironmentName}
+      CodeUri: ../lambdas/
+      Timeout: 900
+      Policies:
+        - !Ref DataApiPolicy
+        - S3CrudPolicy:
+            BucketName: !Ref SnapBucketName
+        - AmazonCognitoPowerUser
+        - AWSSecretsManagerGetSecretValuePolicy:
+            SecretArn: !Ref DatabaseSecretArn
+      Events:
+        DeleteAccount:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /account/delete
+            Method: POST
+
+  SnapApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub ${ProjectName}-snap-api-${EnvironmentName}
+      CodeUri: ../lambdas/
+      Policies:
+        - !Ref DataApiPolicy
+        - S3CrudPolicy:
+            BucketName: !Ref SnapBucketName
+        - AWSSecretsManagerGetSecretValuePolicy:
+            SecretArn: !Ref DatabaseSecretArn
+      Events:
+        SnapApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /snaps/{proxy+}
+            Method: ANY
+
+  CompanyApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub ${ProjectName}-company-api-${EnvironmentName}
+      CodeUri: ../lambdas/
+      Policies:
+        - !Ref DataApiPolicy
+        - AWSSecretsManagerGetSecretValuePolicy:
+            SecretArn: !Ref DatabaseSecretArn
+      Events:
+        CompanyApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /companies/{proxy+}
+            Method: ANY
+
+Outputs:
+  ApiUrl:
+    Value: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com/v1
+  IngestionQueueUrl:
+    Value: !Ref SnapIngestionQueue
+  IngestionDlqUrl:
+    Value: !Ref SnapIngestionDLQ

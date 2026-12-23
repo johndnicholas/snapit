@@ -1,0 +1,92 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: SnapIt Aurora PostgreSQL Serverless v2 with the RDS Data API.
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: snapit
+  EnvironmentName:
+    Type: String
+    Default: dev
+  DatabaseName:
+    Type: String
+    Default: snapit
+  SchemaName:
+    Type: String
+    Default: snapit-dev
+    Description: Must be quoted in PostgreSQL because the requested name contains a hyphen.
+  EngineVersion:
+    Type: String
+    Default: '16.4'
+  MinACU:
+    Type: Number
+    Default: 0.5
+  MaxACU:
+    Type: Number
+    Default: 4
+
+Resources:
+  DatabaseSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: !Sub ${ProjectName} Aurora private subnets
+      DBSubnetGroupName: !Sub ${ProjectName}-database-subnet-${EnvironmentName}
+      SubnetIds:
+        - Fn::ImportValue: !Sub ${ProjectName}-private-subnet-1-${EnvironmentName}
+        - Fn::ImportValue: !Sub ${ProjectName}-private-subnet-2-${EnvironmentName}
+      Tags:
+        - Key: Name
+          Value: !Sub ${ProjectName}-database-subnet-${EnvironmentName}
+
+  DatabaseCluster:
+    Type: AWS::RDS::DBCluster
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      DBClusterIdentifier: !Sub ${ProjectName}-database-${EnvironmentName}
+      Engine: aurora-postgresql
+      EngineMode: provisioned
+      EngineVersion: !Ref EngineVersion
+      DatabaseName: !Ref DatabaseName
+      MasterUsername: snapit_admin
+      ManageMasterUserPassword: true
+      DBSubnetGroupName: !Ref DatabaseSubnetGroup
+      VpcSecurityGroupIds:
+        - Fn::ImportValue: !Sub ${ProjectName}-database-sg-${EnvironmentName}
+      StorageEncrypted: true
+      KmsKeyId:
+        Fn::ImportValue: !Sub ${ProjectName}-data-key-arn-${EnvironmentName}
+      EnableHttpEndpoint: true
+      BackupRetentionPeriod: 7
+      CopyTagsToSnapshot: true
+      DeletionProtection: true
+      ServerlessV2ScalingConfiguration:
+        MinCapacity: !Ref MinACU
+        MaxCapacity: !Ref MaxACU
+      EnableCloudwatchLogsExports:
+        - postgresql
+
+  DatabaseInstance:
+    Type: AWS::RDS::DBInstance
+    Properties:
+      DBInstanceIdentifier: !Sub ${ProjectName}-database-instance-${EnvironmentName}
+      Engine: aurora-postgresql
+      DBInstanceClass: db.serverless
+      PubliclyAccessible: false
+      AutoMinorVersionUpgrade: true
+
+Outputs:
+  DatabaseClusterArn:
+    Value: !GetAtt DatabaseCluster.DBClusterArn
+    Export:
+      Name: !Sub ${ProjectName}-database-cluster-arn-${EnvironmentName}
+  DatabaseEndpoint:
+    Value: !GetAtt DatabaseCluster.Endpoint.Address
+    Export:
+      Name: !Sub ${ProjectName}-database-endpoint-${EnvironmentName}
+  DatabaseSecretArn:
+    Value: !GetAtt DatabaseCluster.MasterUserSecret.SecretArn
+    Export:
+      Name: !Sub ${ProjectName}-database-secret-arn-${EnvironmentName}
+  SchemaName:
+    Value: !Ref SchemaName

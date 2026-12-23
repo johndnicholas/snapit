@@ -66,6 +66,7 @@ function RootNavigator() {
           Signing out sends the user back to index. */}
       <Stack.Protected guard={isSignedIn}>
         <Stack.Screen name="profile" options={{ headerShown: false }} />
+        <Stack.Screen name="terms" options={{ headerShown: false }} />
         <Stack.Screen name="snaps" />
         <Stack.Screen
           name="snap/[id]"
