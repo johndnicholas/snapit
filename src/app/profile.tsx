@@ -59,7 +59,7 @@ export default function ProfileScreen() {
           <ThemedView style={styles.iconCircle}>
             <SymbolView
               name={{ ios: 'person.fill', android: 'person', web: 'person' }}
-              size={42}
+              size={84}
               tintColor={theme.highlight}
             />
           </ThemedView>
