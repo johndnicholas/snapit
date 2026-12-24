@@ -10,6 +10,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
+
 import { Colors, FontFamily } from '@/constants/theme';
 import { AuthProvider, useSession } from '@/lib/auth-context';
 
@@ -111,7 +112,9 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={navigationTheme(colorScheme)}>
-        <AuthProvider>{ready ? <RootNavigator /> : null}</AuthProvider>
+        <AuthProvider>
+          {ready ? <RootNavigator /> : null}
+        </AuthProvider>
         <AnimatedSplashOverlay />
       </ThemeProvider>
     </GestureHandlerRootView>

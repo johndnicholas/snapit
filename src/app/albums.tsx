@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { router, Stack, useFocusEffect, type Href } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useMemo, useState } from 'react';
@@ -287,12 +288,17 @@ export default function AlbumsScreen() {
             </>
           }
           ListEmptyComponent={
-            <ThemedView type="backgroundElement" style={styles.empty}>
+            <ThemedView style={styles.empty}>
               <ThemedText type="smallBold">{query.trim() ? 'No matching albums' : 'No albums yet'}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary" style={styles.centered}>
                 Albums group your snaps, e.g. “Kitchen renovation” or “Local trades”. A snap can be in
                 as many albums as you like.
               </ThemedText>
+              <Image
+                source={require('@/assets/images/albums-bg-transparent.png')}
+                contentFit="contain"
+                style={styles.emptyImage}
+              />
               <Pressable
                 onPress={() => openForm(null)}
                 style={({ pressed }) => [
@@ -475,8 +481,12 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     alignItems: 'center',
     gap: Spacing.three,
-    borderRadius: Spacing.four,
-    padding: Spacing.five,
+    padding: Spacing.four,
+  },
+  emptyImage: {
+    width: 260,
+    height: 240,
+    alignSelf: 'center',
   },
   addAlbumButton: {
     width: 48,

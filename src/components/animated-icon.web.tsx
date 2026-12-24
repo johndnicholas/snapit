@@ -8,7 +8,7 @@ export function AnimatedSplashOverlay() {
 export function AnimatedIcon() {
   return (
     <View style={styles.iconContainer}>
-      <Image style={styles.loginImage} source={require('@/assets/images/login-image.png')} />
+      <Image style={styles.loginImage} source={require('@/assets/snapit-bookmark.png')} />
     </View>
   );
 }

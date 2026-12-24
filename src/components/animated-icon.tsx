@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -9,44 +9,31 @@ import { ThemedText } from '@/components/themed-text';
 import { Colors } from '@/constants/theme';
 
 const LOGO_DURATION = 600;
-const SPLASH_FADE_DURATION = 1000;
-const INTERSTITIAL_DURATION = 3000;
+const SPLASH_HOLD_DURATION = 2000;
+const SPLASH_FADE_DURATION = 2000;
+const SPLASH_DURATION = SPLASH_HOLD_DURATION + SPLASH_FADE_DURATION;
 
 export function AnimatedSplashOverlay() {
-  const [animate, setAnimate] = useState(false);
   const [visible, setVisible] = useState(true);
-  const transitionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (transitionTimer.current) clearTimeout(transitionTimer.current);
-    };
-  }, []);
 
   if (!visible) return null;
 
   const splashKeyframe = new Keyframe({
     0: {
-      transform: [{ scale: 1 }],
       opacity: 1,
     },
-    20: {
+    50: {
       opacity: 1,
-    },
-    70: {
-      opacity: 0,
-      easing: Easing.elastic(0.7),
     },
     100: {
       opacity: 0,
-      transform: [{ scale: 1 }],
-      easing: Easing.elastic(0.7),
+      easing: Easing.out(Easing.ease),
     },
   });
 
   const splashContent = (
     <View style={styles.splashContent}>
-      <Image style={styles.splashLoginImage} source={require('@/assets/images/login-image.png')} />
+      <Image style={styles.splashLoginImage} source={require('@/assets/images/splash-bg-transparent.png')} />
       <ThemedText type="title" style={styles.splashTitle}>
         Welcome to{'\u00A0'}
         <ThemedText type="title" style={styles.splashTitleAccent}>
@@ -56,30 +43,18 @@ export function AnimatedSplashOverlay() {
     </View>
   );
 
-  return animate ? (
+  return (
     <Animated.View
-      entering={splashKeyframe.duration(SPLASH_FADE_DURATION).withCallback((finished) => {
+      onLayout={() => {
+        void SplashScreen.hideAsync();
+      }}
+      entering={splashKeyframe.duration(SPLASH_DURATION).withCallback((finished) => {
         'worklet';
-        if (finished) {
-          scheduleOnRN(setVisible, false);
-        }
+        if (finished) scheduleOnRN(setVisible, false);
       })}
       style={styles.splashOverlay}>
       {splashContent}
     </Animated.View>
-  ) : (
-    <View
-      onLayout={() => {
-        SplashScreen.hideAsync().finally(() => {
-          transitionTimer.current = setTimeout(() => {
-            transitionTimer.current = null;
-            setAnimate(true);
-          }, Math.max(0, INTERSTITIAL_DURATION - SPLASH_FADE_DURATION));
-        });
-      }}
-      style={styles.splashOverlay}>
-      {splashContent}
-    </View>
   );
 }
 
@@ -104,7 +79,7 @@ export function AnimatedIcon() {
   return (
     <View style={styles.iconContainer}>
       <Animated.View style={styles.imageContainer} entering={logoKeyframe.duration(LOGO_DURATION)}>
-        <Image style={styles.loginImage} source={require('@/assets/images/login-image.png')} />
+        <Image style={styles.loginImage} source={require('@/assets/snapit-bookmark.png')} />
       </Animated.View>
     </View>
   );
@@ -127,8 +102,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   splashLoginImage: {
-    width: 180,
-    height: 179,
+    width: 225,
+    height: 224,
   },
   splashTitle: {
     marginTop: 24,

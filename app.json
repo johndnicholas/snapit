@@ -8,7 +8,7 @@
     "scheme": "snapit",
     "userInterfaceStyle": "light",
     "ios": {
-      "icon": "./assets/snapit-bookmark.png",
+      "icon": "./assets/images/snapit-logo-ios.png",
       "bundleIdentifier": "com.john-nicholas.snapit",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
@@ -33,9 +33,9 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#FBF7F4",
-          "image": "./assets/images/login-image.png",
+          "image": "./assets/images/splash-bg-transparent.png",
           "resizeMode": "contain",
-          "imageWidth": 180
+          "imageWidth": 225
         }
       ],
       "expo-sqlite",

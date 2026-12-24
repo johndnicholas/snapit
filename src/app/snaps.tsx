@@ -531,8 +531,18 @@ export default function SnapsScreen() {
   };
 
   const emptyState = (
-    <ThemedView style={styles.emptyState}>
-      <ThemedText type="smallBold">
+    <ThemedView style={[styles.emptyState, activeTab === 'favourites' && styles.favouritesEmptyState]}>
+      <ThemedText
+        type="smallBold"
+        style={[
+          styles.emptyTitle,
+          activeTab === 'favourites'
+            ? styles.favouritesText
+            : activeTab === 'directory'
+              ? styles.snapsText
+              : null,
+          { color: theme.text },
+        ]}>
         {activeTab === 'favourites'
           ? currentAlbum
             ? `No favourites in “${currentAlbum.name}”`
@@ -545,7 +555,18 @@ export default function SnapsScreen() {
               ? 'No matches'
               : 'No snaps yet'}
       </ThemedText>
-      <ThemedText type="small" themeColor="textSecondary" style={styles.centered}>
+      <ThemedText
+        type="small"
+        style={[
+          styles.centered,
+          styles.emptyDescription,
+          activeTab === 'favourites'
+            ? styles.favouritesText
+            : activeTab === 'directory'
+              ? styles.snapsText
+              : null,
+          { color: theme.textSecondary },
+        ]}>
         {activeTab === 'favourites'
           ? 'Tap the star on any snap to add it to your favourites.'
           : currentAlbum && albumCompanies.length
@@ -554,6 +575,17 @@ export default function SnapsScreen() {
               ? 'Try changing your search or filters.'
               : 'Take or choose a photo to add your first snap.'}
       </ThemedText>
+      {(activeTab === 'favourites' || activeTab === 'directory') && (
+        <Image
+          source={
+            activeTab === 'favourites'
+              ? require('@/assets/images/favourites-bg-transparent.png')
+              : require('@/assets/images/snaps-bg-transparent.png')
+          }
+          contentFit="contain"
+          style={styles.emptyImage}
+        />
+      )}
     </ThemedView>
   );
 
@@ -688,7 +720,7 @@ export default function SnapsScreen() {
             sections={sections}
             keyExtractor={(item) => item.id}
             style={styles.list}
-            contentContainerStyle={!sections.length ? styles.centerFill : styles.listContent}
+            contentContainerStyle={styles.listContent}
             refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />}
             stickySectionHeadersEnabled={false}
             ListEmptyComponent={emptyState}
@@ -986,10 +1018,31 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.two,
+    minHeight: 220,
     borderRadius: Spacing.four,
     padding: Spacing.five,
     marginTop: Spacing.four,
+    overflow: 'hidden',
   },
+  favouritesEmptyState: {
+    justifyContent: 'flex-start',
+    paddingTop: Spacing.four,
+  },
+  emptyImage: {
+    width: 390,
+    height: 286,
+    marginTop: Spacing.two,
+  },
+  snapsText: {
+    transform: [{ translateY: -36 }],
+  },
+  favouritesText: {
+    transform: [{ translateY: -27 }],
+  },
+  emptyTitle: {
+    textAlign: 'center',
+  },
+  emptyDescription: {},
   centered: {
     textAlign: 'center',
   },
