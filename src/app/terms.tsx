@@ -17,7 +17,7 @@ export default function TermsScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <ThemedView style={styles.header}>
-          <SnapitBrand title="Terms and Conditions" onPress={() => router.replace('/menu')} />
+          <SnapitBrand title="Terms and Conditions" onPress={() => router.replace('/snaps')} />
           <AccountButton />
         </ThemedView>
 

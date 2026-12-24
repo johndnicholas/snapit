@@ -7,6 +7,7 @@ export type Album = {
   name: string;
   description: string | null;
   createdAt: string;
+  updatedAt: string;
   snapCount: number;
 };
 
@@ -17,6 +18,7 @@ type AlbumRow = {
   name: string;
   description: string | null;
   created_at: string;
+  updated_at: string;
   album_snaps: { count: number }[];
 };
 
@@ -29,6 +31,7 @@ function toAlbum(row: AlbumRow): Album {
     name: row.name,
     description: row.description,
     createdAt: row.created_at,
+    updatedAt: row.updated_at,
     snapCount: row.album_snaps?.[0]?.count ?? 0,
   };
 }
@@ -55,7 +58,7 @@ function cleanInput(input: AlbumInput) {
 export async function listAlbums(): Promise<Album[]> {
   const { data, error } = await supabase
     .from('albums')
-    .select('id, name, description, created_at, album_snaps(count)')
+    .select('id, name, description, created_at, updated_at, album_snaps(count)')
     .order('name', { ascending: true })
     .returns<AlbumRow[]>();
   if (error) throw error;
@@ -65,7 +68,7 @@ export async function listAlbums(): Promise<Album[]> {
 export async function getAlbum(albumId: string): Promise<Album | null> {
   const { data, error } = await supabase
     .from('albums')
-    .select('id, name, description, created_at, album_snaps(count)')
+    .select('id, name, description, created_at, updated_at, album_snaps(count)')
     .eq('id', albumId)
     .returns<AlbumRow[]>()
     .maybeSingle();
@@ -77,7 +80,7 @@ export async function createAlbum(input: AlbumInput): Promise<Album> {
   const { data, error } = await supabase
     .from('albums')
     .insert(cleanInput(input))
-    .select('id, name, description, created_at, album_snaps(count)')
+    .select('id, name, description, created_at, updated_at, album_snaps(count)')
     .returns<AlbumRow[]>()
     .single();
   if (error) throw albumError(error);
@@ -106,6 +109,38 @@ export async function listAlbumSnapIds(albumId: string): Promise<string[]> {
   return data.map((row) => row.snap_id);
 }
 
+export type AlbumSnap = {
+  id: string;
+  name: string | null;
+  uploadedAt: string;
+};
+
+type AlbumSnapRow = {
+  id: string;
+  company_name: string | null;
+  uploaded_at: string;
+};
+
+/** Lists the user-owned snaps in an album for the album editor. */
+export async function listAlbumSnaps(albumId: string): Promise<AlbumSnap[]> {
+  const snapIds = await listAlbumSnapIds(albumId);
+  if (!snapIds.length) return [];
+
+  const { data, error } = await supabase
+    .from('snaps')
+    .select('id, company_name, uploaded_at')
+    .in('id', snapIds)
+    .order('uploaded_at', { ascending: false })
+    .returns<AlbumSnapRow[]>();
+  if (error) throw error;
+
+  return data.map((row) => ({
+    id: row.id,
+    name: row.company_name,
+    uploadedAt: row.uploaded_at,
+  }));
+}
+
 /** IDs of the albums a snap is in. */
 export async function listSnapAlbumIds(snapId: string): Promise<string[]> {
   const { data, error } = await supabase
@@ -122,6 +157,16 @@ export async function addSnapToAlbum(snapId: string, albumId: string) {
   const { error } = await supabase
     .from('album_snaps')
     .upsert({ album_id: albumId, snap_id: snapId }, { ignoreDuplicates: true });
+  if (error) throw error;
+}
+
+/** Removes one snap from an album without deleting the snap. */
+export async function removeSnapFromAlbum(snapId: string, albumId: string) {
+  const { error } = await supabase
+    .from('album_snaps')
+    .delete()
+    .eq('snap_id', snapId)
+    .eq('album_id', albumId);
   if (error) throw error;
 }
 

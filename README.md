@@ -86,3 +86,18 @@ npx supabase functions deploy delete-account --project-ref YOUR_PROJECT_REF
 ```
 
 The function uses Supabase’s server-side `SUPABASE_SERVICE_ROLE_KEY`, which remains inside the Edge Function environment and is never included in the mobile app.
+
+## Release plan
+
+### v1 — Core private snaps
+
+- My Snaps list, favourites, albums, locations and snap management.
+- Company search, shared company linking and related navigation links are hidden for this release.
+- The Search and Locations routes remain in the codebase for later re-enablement.
+- Authenticated users open directly on the Snaps list rather than the two-option interstitial menu.
+
+### v2 — Company search and linking
+
+- Re-enable company search and the shared company directory.
+- Re-enable company metadata matching and cross-account company linking.
+- Re-enable Search and Locations navigation links when the v2 experience is ready.

@@ -58,14 +58,13 @@ function RootNavigator() {
       {/* This transient route handles Supabase recovery links before protected navigation takes over. */}
       <Stack.Screen name="reset-password" />
 
-      {/* Signed out: only the login screen is reachable. */}
-      <Stack.Protected guard={!isSignedIn}>
+      {/* Signed out: only the login screen is reachable. Signed-in sessions start on Snaps. */}
+      <Stack.Protected guard={!isSignedIn} redirectTo="/snaps">
         <Stack.Screen name="index" />
       </Stack.Protected>
 
-      {/* Signed in: when the session appears, the router redirects to the top-level menu.
-          Signing out sends the user back to index. */}
-      <Stack.Protected guard={isSignedIn}>
+      {/* Signed in: signing out returns to the login screen. */}
+      <Stack.Protected guard={isSignedIn} redirectTo="/">
         <Stack.Screen
           name="profile"
           options={{
@@ -79,23 +78,18 @@ function RootNavigator() {
         <Stack.Screen name="snaps" />
         <Stack.Screen
           name="snap/[id]"
-          options={{
-            headerShown: true,
-            headerBackVisible: false,
-            headerLeft: () => null,
-            title: 'Snap',
-          }}
+          options={{ headerShown: false }}
         />
         <Stack.Screen
           name="albums"
           options={{ headerShown: true, title: 'Albums', headerBackTitle: 'Snaps' }}
         />
+        <Stack.Screen name="album/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="companies" />
         <Stack.Screen
           name="company/[id]"
           options={{ headerShown: true, title: 'Company', headerBackTitle: 'Companies' }}
         />
-        <Stack.Screen name="explore" />
       </Stack.Protected>
     </Stack>
   );

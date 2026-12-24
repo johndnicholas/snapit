@@ -131,7 +131,7 @@ export default function CompaniesScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <ThemedView style={styles.header}>
-          <SnapitBrand title="Companies" onPress={() => router.replace('/menu')} />
+          <SnapitBrand title="Companies" onPress={() => router.replace('/snaps')} />
           <AccountButton />
         </ThemedView>
 
@@ -249,14 +249,14 @@ export default function CompaniesScreen() {
             onPress={() => router.push('/snaps?view=map')}
             accessibilityRole="button"
             accessibilityLabel="Map"
-            style={({ pressed }) => [styles.bottomTab, { opacity: pressed ? 0.65 : 1 }]}>
+            style={[styles.bottomTab, { display: 'none' }]}>
             <Image source={require('@/assets/images/tabIcons/map.png')} contentFit="contain" style={styles.bottomTabImage} />
           </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ selected: true }}
             accessibilityLabel="Search companies"
-            style={[styles.bottomTab, styles.bottomTabSelected]}>
+            style={[styles.bottomTab, { display: 'none' }]}>
             <SymbolView
               name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
               size={22}

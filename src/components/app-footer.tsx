@@ -4,7 +4,6 @@ import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -41,7 +40,11 @@ export function AppFooter({ active }: Props) {
           { opacity: pressed ? 0.65 : 1 },
         ]}>
         {target === 'snaps' ? (
-          <ThemedText style={[styles.textIcon, { color: selected ? theme.text : theme.textSecondary }]}>▤</ThemedText>
+          <Image
+            source={require('@/assets/images/tabIcons/list.png')}
+            contentFit="contain"
+            style={styles.imageIcon}
+          />
         ) : target === 'search' ? (
           <SymbolView
             name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
@@ -74,8 +77,6 @@ export function AppFooter({ active }: Props) {
       {tab('snaps', () => router.replace('/snaps'))}
       {tab('favourites', () => router.replace('/snaps?view=favourites'))}
       {tab('albums', () => router.replace('/albums'))}
-      {tab('map', () => router.replace('/snaps?view=map'))}
-      {tab('search', () => router.replace('/companies'))}
     </ThemedView>
   );
 }
@@ -98,9 +99,5 @@ const styles = StyleSheet.create({
   imageIcon: {
     width: 29,
     height: 29,
-  },
-  textIcon: {
-    fontSize: 29,
-    lineHeight: 31,
   },
 });

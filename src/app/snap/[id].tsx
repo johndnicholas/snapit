@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -16,9 +16,11 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AccountButton } from '@/components/account-button';
 import { AlbumPicker } from '@/components/album-picker';
 import { AppFooter } from '@/components/app-footer';
 import { FavouriteStar } from '@/components/favourite-star';
+import { SnapitBrand } from '@/components/snapit-brand';
 import { SnapsMap } from '@/components/snaps-map';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -339,16 +341,18 @@ export default function SnapDetailScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <Stack.Screen
-        options={{
-          title: snap.companyName ?? 'Snap',
-          headerBackVisible: false,
-          headerLeft: () => null,
-          headerRight: () => (
-            <FavouriteStar isFavourite={snap.isFavourite} onToggle={toggleFavourite} size={24} />
-          ),
-        }}
-      />
+      <ThemedView
+        style={[
+          styles.header,
+          {
+            paddingTop: insets.top + Spacing.one,
+            paddingLeft: insets.left + Spacing.four,
+            paddingRight: insets.right + Spacing.four,
+          },
+        ]}>
+        <SnapitBrand title={snap.companyName ?? 'Snap'} onPress={() => router.replace('/snaps')} />
+        <AccountButton />
+      </ThemedView>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -388,6 +392,12 @@ export default function SnapDetailScreen() {
                   <ThemedText style={styles.refreshIcon}>↻</ThemedText>
                 )}
               </Pressable>
+              <FavouriteStar
+                isFavourite={snap.isFavourite}
+                onToggle={toggleFavourite}
+                size={28}
+                style={styles.photoFavouriteButton}
+              />
             </ThemedView>
             <ThemedView style={styles.actionRow}>
               <Pressable
@@ -458,7 +468,15 @@ export default function SnapDetailScreen() {
                 <ThemedText type="smallBold" style={styles.flex}>
                   Albums
                 </ThemedText>
-                <Pressable onPress={() => setPickingAlbums(true)} hitSlop={8}>
+                <Pressable
+                  onPress={() => setPickingAlbums(true)}
+                  hitSlop={8}
+                  style={styles.albumAction}>
+                  <SymbolView
+                    name={{ ios: 'plus', android: 'add', web: 'add' }}
+                    size={16}
+                    tintColor={theme.accent}
+                  />
                   <ThemedText type="linkPrimary">
                     {snapAlbums.length ? 'Change' : 'Add to album'}
                   </ThemedText>
@@ -516,7 +534,7 @@ export default function SnapDetailScreen() {
             <ThemedView type="backgroundElement" style={styles.form}>
               <ThemedView
                 type="backgroundElement"
-                style={[styles.formHeader, { borderBottomColor: theme.textSecondary }]}>
+                style={[styles.formHeader, { borderBottomColor: theme.highlight }]}>
                 <ThemedText type="smallBold">Details</ThemedText>
                 {!isEditing && (
                   <Pressable
@@ -573,22 +591,53 @@ export default function SnapDetailScreen() {
 
               <ThemedText type="smallBold">Website</ThemedText>
               {isEditing ? (
-                <TextInput
-                  {...inputProps('companyWebsite')}
-                  placeholder="Not found yet"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  keyboardType="url"
-                />
+                <ThemedView style={styles.websiteRow}>
+                  <TextInput
+                    {...inputProps('companyWebsite')}
+                    placeholder="Not found yet"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    keyboardType="url"
+                    style={[inputProps('companyWebsite').style, styles.websiteInput]}
+                  />
+                  {!!snap.companyWebsite && (
+                    <Pressable
+                      onPress={() => Linking.openURL(websiteUrl(snap.companyWebsite!))}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel="Open website in browser"
+                      style={({ pressed }) => [styles.websiteButton, { opacity: pressed ? 0.7 : 1 }]}>
+                      <SymbolView
+                        name={{ ios: 'safari', android: 'open_in_browser', web: 'open_in_browser' }}
+                        size={20}
+                        tintColor={theme.highlight}
+                      />
+                    </Pressable>
+                  )}
+                </ThemedView>
               ) : (
-                <ThemedText type="small" themeColor={form.companyWebsite ? 'text' : 'textSecondary'}>
-                  {form.companyWebsite || 'Not found yet'}
-                </ThemedText>
-              )}
-              {!!snap.companyWebsite && (
-                <Pressable onPress={() => Linking.openURL(websiteUrl(snap.companyWebsite!))}>
-                  <ThemedText type="linkPrimary">Open website</ThemedText>
-                </Pressable>
+                <ThemedView style={styles.websiteRow}>
+                  <ThemedText
+                    type="small"
+                    themeColor={form.companyWebsite ? 'text' : 'textSecondary'}
+                    style={styles.websiteText}>
+                    {form.companyWebsite || 'Not found yet'}
+                  </ThemedText>
+                  {!!snap.companyWebsite && (
+                    <Pressable
+                      onPress={() => Linking.openURL(websiteUrl(snap.companyWebsite!))}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel="Open website in browser"
+                      style={({ pressed }) => [styles.websiteButton, { opacity: pressed ? 0.7 : 1 }]}>
+                      <SymbolView
+                        name={{ ios: 'safari', android: 'open_in_browser', web: 'open_in_browser' }}
+                        size={20}
+                        tintColor={theme.highlight}
+                      />
+                    </Pressable>
+                  )}
+                </ThemedView>
               )}
 
               <ThemedText type="smallBold">Phone number</ThemedText>
@@ -675,7 +724,7 @@ export default function SnapDetailScreen() {
                   <ActivityIndicator color={theme.onPrimaryIcon} />
                 ) : (
                   <ThemedText type="smallBold" style={{ color: theme.onPrimaryIcon }}>
-                    Save
+                    Save Changes
                   </ThemedText>
                   )}
                 </Pressable>
@@ -703,6 +752,16 @@ export default function SnapDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  photoFavouriteButton: {
+    position: 'absolute',
+    top: Spacing.two + 52,
+    right: Spacing.two + 6,
+  },
   container: {
     flex: 1,
   },
@@ -765,6 +824,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
+  albumAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+  },
   chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -784,6 +848,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
+  },
+  websiteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    backgroundColor: 'transparent',
+  },
+  websiteInput: {
+    flex: 1,
+    marginBottom: 0,
+  },
+  websiteText: {
+    flex: 1,
+  },
+  websiteButton: {
+    width: 42,
+    height: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   formHeader: {
     flexDirection: 'row',

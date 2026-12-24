@@ -48,10 +48,10 @@ type SortOrder = 'date-desc' | 'date-asc' | 'title-asc' | 'title-desc';
 type SnapSection = { title: string; data: Snap[] };
 
 const SORT_OPTIONS: { value: SortOrder; label: string }[] = [
-  { value: 'date-desc', label: 'Date newest first' },
-  { value: 'date-asc', label: 'Date oldest first' },
   { value: 'title-asc', label: 'Title A–Z' },
   { value: 'title-desc', label: 'Title Z–A' },
+  { value: 'date-desc', label: 'Date newest first' },
+  { value: 'date-asc', label: 'Date oldest first' },
 ];
 
 const SORT_LABELS = Object.fromEntries(SORT_OPTIONS.map((option) => [option.value, option.label])) as Record<SortOrder, string>;
@@ -201,9 +201,6 @@ function SnapRow({
           accessibilityLabel={`Delete ${companyName}`}
           style={({ pressed }) => [styles.swipeDeleteAction, { opacity: pressed ? 0.75 : 1 }]}>
           <SymbolView name={{ ios: 'trash', android: 'delete', web: 'delete' }} size={22} tintColor="#FFFFFF" />
-          <ThemedText type="smallBold" style={{ color: '#FFFFFF' }}>
-            Delete
-          </ThemedText>
         </Pressable>
       )}
       overshootRight={false}
@@ -624,7 +621,7 @@ export default function SnapsScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <ThemedView style={styles.header}>
-          <SnapitBrand title={pageTitle} onPress={() => router.replace('/menu')} />
+          <SnapitBrand title={pageTitle} onPress={() => router.replace('/snaps')} />
           <AccountButton />
         </ThemedView>
 
@@ -636,7 +633,7 @@ export default function SnapsScreen() {
             <TextInput
               value={query}
               onChangeText={setQuery}
-              placeholder="Search company, trade or area"
+              placeholder="Search company or trade..."
               placeholderTextColor={theme.textSecondary}
               returnKeyType="search"
               autoCapitalize="none"
@@ -783,7 +780,7 @@ export default function SnapsScreen() {
 
         <ThemedView style={styles.bottomBar}>
           <BottomTab
-            icon="▤"
+            iconSource={require('@/assets/images/tabIcons/list.png')}
             label="Snaps"
             selected={activeTab === 'directory'}
             onPress={() => setActiveTab('directory')}
@@ -803,23 +800,6 @@ export default function SnapsScreen() {
               source={require('@/assets/images/tabIcons/albums.png')}
               contentFit="contain"
               style={styles.bottomTabImage}
-            />
-          </Pressable>
-          <BottomTab
-            iconSource={require('@/assets/images/tabIcons/map.png')}
-            label="Map"
-            selected={activeTab === 'map'}
-            onPress={() => setActiveTab('map')}
-          />
-          <Pressable
-            onPress={() => router.push('/companies')}
-            accessibilityRole="button"
-            accessibilityLabel="Search companies"
-            style={({ pressed }) => [styles.bottomTab, { opacity: pressed ? 0.65 : 1 }]}>
-            <SymbolView
-              name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
-              size={22}
-              tintColor={theme.textSecondary}
             />
           </Pressable>
         </ThemedView>
@@ -1049,7 +1029,8 @@ const styles = StyleSheet.create({
     width: 31,
   },
   swipeDeleteAction: {
-    width: 92,
+    width: 56,
+    marginLeft: 12,
     minHeight: 76,
     alignItems: 'center',
     justifyContent: 'center',

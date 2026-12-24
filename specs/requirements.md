@@ -212,7 +212,7 @@ Last updated: 5 December 2026.
   - A snap can be in **any number of albums**, and an album can hold any number of snaps: join table `public.album_snaps` (`album_id`, `snap_id`, `added_at`), primary key on both IDs.
   - Deleting an album removes its links but keeps the snaps; deleting a snap removes it from all albums.
   - Row-level security: users only see and change their own albums, and can only link their own snaps to their own albums. Signed-in users can update only `name` and `description`.
-  - Migration: `supabase/migrations/20261128230000_albums.sql`. App helpers: `src/lib/albums.ts`.
+  - Albums default to **Date newest first** and support **Date oldest first**, **Title A–Z** and **Title Z–A** sorting. Date sorting uses `created_at`.
 
 ## Open items
 

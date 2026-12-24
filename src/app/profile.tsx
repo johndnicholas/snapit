@@ -52,7 +52,7 @@ export default function ProfileScreen() {
       <ThemedView style={[styles.panel, { backgroundColor: theme.background, borderLeftColor: theme.backgroundSelected }]}>
         <SafeAreaView style={styles.safeArea}>
         <ThemedView style={styles.header}>
-          <SnapitBrand title="Your account" onPress={() => router.replace('/menu')} />
+          <SnapitBrand title="Your account" onPress={() => router.replace('/snaps')} />
           <AccountButton close />
         </ThemedView>
         <ThemedView style={styles.content}>

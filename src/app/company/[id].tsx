@@ -156,7 +156,7 @@ export default function CompanyDetailScreen() {
     <ThemedView style={styles.container}>
       <Stack.Screen options={{ headerShown: false }} />
       <ThemedView style={[styles.topHeader, { paddingTop: insets.top + Spacing.one }]}>
-        <SnapitBrand title="Company" onPress={() => router.replace('/menu')} />
+        <SnapitBrand title="Company" onPress={() => router.replace('/snaps')} />
       </ThemedView>
       <KeyboardAvoidingView
         style={styles.keyboardAvoider}

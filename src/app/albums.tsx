@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { router, Stack, useFocusEffect, type Href } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useMemo, useState } from 'react';
@@ -12,11 +11,13 @@ import {
     StyleSheet,
     TextInput
 } from 'react-native';
+import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AccountButton } from '@/components/account-button';
 import { AlbumForm } from '@/components/album-form';
+import { AppFooter } from '@/components/app-footer';
 import { SnapitBrand } from '@/components/snapit-brand';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -24,6 +25,19 @@ import { FontFamily, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { deleteAlbum, listAlbumCompanies, listAlbums, type Album } from '@/lib/albums';
 import type { Company } from '@/lib/companies';
+
+type AlbumSortOrder = 'date-desc' | 'date-asc' | 'title-asc' | 'title-desc';
+
+const ALBUM_SORT_OPTIONS: { value: AlbumSortOrder; label: string }[] = [
+  { value: 'title-asc', label: 'Title A–Z' },
+  { value: 'title-desc', label: 'Title Z–A' },
+  { value: 'date-desc', label: 'Date Newest' },
+  { value: 'date-asc', label: 'Date Oldest' },
+];
+
+const ALBUM_SORT_LABELS = Object.fromEntries(
+  ALBUM_SORT_OPTIONS.map((option) => [option.value, option.label])
+) as Record<AlbumSortOrder, string>;
 
 function errorMessage(e: unknown) {
   if (e instanceof Error) return e.message;
@@ -60,7 +74,7 @@ export default function AlbumsScreen() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Album | null>(null);
   const [query, setQuery] = useState('');
-  const [sortAscending, setSortAscending] = useState(true);
+  const [sortOrder, setSortOrder] = useState<AlbumSortOrder>('date-desc');
   const [sortMenuOpen, setSortMenuOpen] = useState(false);
 
   const load = useCallback(async () => {
@@ -99,13 +113,23 @@ export default function AlbumsScreen() {
       .filter((album) => !normalizedQuery || album.name.toLocaleLowerCase().includes(normalizedQuery))
       .slice()
       .sort((first, second) => {
+        if (sortOrder === 'date-desc' || sortOrder === 'date-asc') {
+          const firstTime = new Date(first.createdAt).getTime();
+          const secondTime = new Date(second.createdAt).getTime();
+          return sortOrder === 'date-desc' ? secondTime - firstTime : firstTime - secondTime;
+        }
+
         const comparison = first.name.localeCompare(second.name);
-        return sortAscending ? comparison : -comparison;
+        return sortOrder === 'title-asc' ? comparison : -comparison;
       });
-  }, [albums, query, sortAscending]);
+  }, [albums, query, sortOrder]);
 
   const openForm = (album: Album | null) => {
-    setEditing(album);
+    if (album) {
+      router.push(`/album/${album.id}` as Href);
+      return;
+    }
+    setEditing(null);
     setFormOpen(true);
   };
 
@@ -119,13 +143,11 @@ export default function AlbumsScreen() {
     }
   };
 
-  const viewAlbum = (album: Album) => router.navigate(`/snaps?album=${album.id}` as Href);
-
   return (
     <ThemedView style={styles.container}>
       <Stack.Screen options={{ headerShown: false }} />
       <ThemedView style={[styles.topHeader, { paddingTop: insets.top + Spacing.one }]}>
-        <SnapitBrand title="Albums" onPress={() => router.replace('/menu')} />
+        <SnapitBrand title="Albums" onPress={() => router.replace('/snaps')} />
         <AccountButton />
       </ThemedView>
 
@@ -150,24 +172,24 @@ export default function AlbumsScreen() {
           accessibilityState={{ expanded: sortMenuOpen }}
           style={({ pressed }) => [styles.sortButton, { opacity: pressed ? 0.65 : 1 }]}>
           <ThemedText numberOfLines={1} style={styles.sortLabel}>
-            {sortAscending ? 'A–Z' : 'Z–A'}
+            {ALBUM_SORT_LABELS[sortOrder]}
           </ThemedText>
           <ThemedText style={styles.sortChevron}>⌄</ThemedText>
         </Pressable>
       </ThemedView>
       {sortMenuOpen && (
         <ThemedView type="backgroundElement" style={[styles.sortMenu, { display: 'none' }]}>
-          {(['A–Z', 'Z–A'] as const).map((option) => {
-            const selected = (sortAscending ? 'A–Z' : 'Z–A') === option;
+          {ALBUM_SORT_OPTIONS.map((option) => {
+            const selected = ALBUM_SORT_LABELS[sortOrder] === option.label;
             return (
               <Pressable
-                key={option}
+                key={option.value}
                 onPress={() => {
-                  setSortAscending(option === 'A–Z');
+                  setSortOrder(option.value);
                   setSortMenuOpen(false);
                 }}
                 style={({ pressed }) => [styles.sortOption, pressed && { backgroundColor: theme.backgroundSelected }]}>
-                <ThemedText type={selected ? 'smallBold' : 'small'}>{option}</ThemedText>
+                <ThemedText type={selected ? 'smallBold' : 'small'}>{option.label}</ThemedText>
                 {selected && <ThemedText style={{ color: theme.highlight }}>✓</ThemedText>}
               </Pressable>
             );
@@ -229,7 +251,7 @@ export default function AlbumsScreen() {
                   accessibilityState={{ expanded: sortMenuOpen }}
                   style={({ pressed }) => [styles.sortButton, { opacity: pressed ? 0.65 : 1 }]}>
                   <ThemedText numberOfLines={1} style={styles.sortLabel}>
-                    {sortAscending ? 'A–Z' : 'Z–A'}
+                    {ALBUM_SORT_LABELS[sortOrder]}
                   </ThemedText>
                   <ThemedText style={styles.sortChevron}>⌄</ThemedText>
                 </Pressable>
@@ -246,17 +268,17 @@ export default function AlbumsScreen() {
               </ThemedView>
               {sortMenuOpen && (
                 <ThemedView type="backgroundElement" style={styles.sortMenu}>
-                  {(['A–Z', 'Z–A'] as const).map((option) => {
-                    const selected = (sortAscending ? 'A–Z' : 'Z–A') === option;
+                  {ALBUM_SORT_OPTIONS.map((option) => {
+                    const selected = ALBUM_SORT_LABELS[sortOrder] === option.label;
                     return (
                       <Pressable
-                        key={option}
+                        key={option.value}
                         onPress={() => {
-                          setSortAscending(option === 'A–Z');
+                          setSortOrder(option.value);
                           setSortMenuOpen(false);
                         }}
                         style={({ pressed }) => [styles.sortOption, pressed && { backgroundColor: theme.backgroundSelected }]}>
-                        <ThemedText type={selected ? 'smallBold' : 'small'}>{option}</ThemedText>
+                        <ThemedText type={selected ? 'smallBold' : 'small'}>{option.label}</ThemedText>
                         {selected && <ThemedText style={{ color: theme.highlight }}>✓</ThemedText>}
                       </Pressable>
                     );
@@ -284,112 +306,60 @@ export default function AlbumsScreen() {
               </Pressable>
             </ThemedView>
           }
-          renderItem={({ item }) => (
-            <ThemedView style={[styles.row, { borderColor: theme.backgroundSelected }]}>
+          renderItem={({ item }) => {
+            const row = (
               <Pressable
-                onPress={() => viewAlbum(item)}
+                onPress={() => openForm(item)}
+                onLongPress={() => handleDelete(item)}
+                delayLongPress={400}
                 accessibilityRole="button"
-                accessibilityLabel={`View album ${item.name}`}
-                style={({ pressed }) => [styles.rowMain, pressed && { opacity: 0.6 }]}>
-                <ThemedText type="smallBold">{item.name}</ThemedText>
-                {!!item.description && (
-                  <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
-                    {item.description}
+                accessibilityLabel={`Edit album ${item.name}`}
+                style={[
+                  styles.row,
+                  { borderColor: theme.backgroundSelected, backgroundColor: theme.background },
+                ]}>
+                <ThemedView style={styles.rowMain}>
+                  <ThemedText type="smallBold">{item.name}</ThemedText>
+                  {!!item.description && (
+                    <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+                      {item.description}
+                    </ThemedText>
+                  )}
+                  <ThemedText type="small" style={{ color: theme.highlight }}>
+                    {item.snapCount} {item.snapCount === 1 ? 'snap' : 'snaps'}
                   </ThemedText>
-                )}
-                <ThemedText type="small" themeColor="textSecondary">
-                  {item.snapCount} {item.snapCount === 1 ? 'snap' : 'snaps'}
-                </ThemedText>
-                {!!companiesByAlbum.get(item.id)?.length && (
-                  <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
-                    {companiesByAlbum.get(item.id)!.map((company) => company.displayName).join(' · ')}
-                  </ThemedText>
-                )}
+                  {!!companiesByAlbum.get(item.id)?.length && (
+                    <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+                      {companiesByAlbum.get(item.id)!.map((company) => company.displayName).join(' · ')}
+                    </ThemedText>
+                  )}
+                </ThemedView>
               </Pressable>
-              <ThemedView style={styles.rowActions}>
-                <Pressable
-                  onPress={() => openForm(item)}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Edit album ${item.name}`}
-                  style={({ pressed }) => [styles.iconButton, { backgroundColor: theme.accentSoft, opacity: pressed ? 0.65 : 1 }]}>
-                  <SymbolView
-                    name={{ ios: 'pencil', android: 'edit', web: 'edit' }}
-                    size={20}
-                    tintColor={theme.accent}
-                  />
-                </Pressable>
-                <Pressable
-                  onPress={() => handleDelete(item)}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Delete album ${item.name}`}
-                  style={({ pressed }) => [styles.iconButton, { backgroundColor: theme.accentSoft, opacity: pressed ? 0.65 : 1 }]}>
-                  <SymbolView
-                    name={{ ios: 'trash', android: 'delete', web: 'delete' }}
-                    size={20}
-                    tintColor={theme.danger}
-                  />
-                </Pressable>
-              </ThemedView>
-            </ThemedView>
-          )}
+            );
+
+            if (Platform.OS === 'web') return row;
+
+            return (
+              <Swipeable
+                renderRightActions={() => (
+                  <Pressable
+                    onPress={() => void handleDelete(item)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Delete album ${item.name}`}
+                    style={({ pressed }) => [styles.swipeDeleteAction, { opacity: pressed ? 0.75 : 1 }]}>
+                    <SymbolView name={{ ios: 'trash', android: 'delete', web: 'delete' }} size={22} tintColor="#FFFFFF" />
+                  </Pressable>
+                )}
+                overshootRight={false}
+                rightThreshold={40}>
+                {row}
+              </Swipeable>
+            );
+          }}
         />
       )}
 
-        <ThemedView style={[styles.bottomBar, { height: 74 + insets.bottom, paddingBottom: insets.bottom + Spacing.one }]}>
-        <Pressable
-          onPress={() => router.replace('/snaps')}
-          accessibilityRole="button"
-          accessibilityLabel="Snaps"
-          style={({ pressed }) => [styles.bottomTab, { opacity: pressed ? 0.65 : 1 }]}>
-          <ThemedText style={{ color: theme.textSecondary, fontSize: 29, lineHeight: 31 }}>
-            ▤
-          </ThemedText>
-        </Pressable>
-        <Pressable
-          onPress={() => router.replace('/snaps?view=favourites')}
-          accessibilityRole="button"
-          accessibilityLabel="Favourites"
-          style={({ pressed }) => [styles.bottomTab, { opacity: pressed ? 0.65 : 1 }]}>
-          <Image source={require('@/assets/images/tabIcons/favourites.png')} contentFit="contain" style={styles.bottomTabImage} />
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ selected: true }}
-          accessibilityLabel="Albums"
-          style={[
-            styles.bottomTab,
-            {
-              backgroundColor: theme.backgroundElement,
-              borderColor: theme.backgroundSelected,
-              borderWidth: 1,
-              borderRadius: 12,
-              height: 60,
-              paddingTop: 5,
-            },
-          ]}>
-          <Image
-            source={require('@/assets/images/tabIcons/albums.png')}
-            contentFit="contain"
-            style={styles.bottomTabImage}
-          />
-        </Pressable>
-        <Pressable
-          onPress={() => router.replace('/snaps?view=map')}
-          accessibilityRole="button"
-          accessibilityLabel="Map"
-          style={({ pressed }) => [styles.bottomTab, { opacity: pressed ? 0.65 : 1 }]}>
-          <Image source={require('@/assets/images/tabIcons/map.png')} contentFit="contain" style={styles.bottomTabImage} />
-        </Pressable>
-        <Pressable
-          onPress={() => router.replace('/companies')}
-          accessibilityRole="button"
-          accessibilityLabel="Search companies"
-          style={({ pressed }) => [styles.bottomTab, { opacity: pressed ? 0.65 : 1 }]}>
-          <SymbolView name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }} size={22} tintColor={theme.textSecondary} />
-        </Pressable>
-      </ThemedView>
+      <AppFooter active="albums" />
 
       <AlbumForm
         visible={formOpen}
@@ -465,7 +435,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   sortButton: {
-    width: 92,
+    width: 122,
     height: 48,
     borderWidth: 1,
     borderColor: '#BDB8B5',
@@ -522,6 +492,8 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.three,
   },
   row: {
+    width: '100%',
+    minHeight: 76,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
@@ -529,13 +501,13 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   rowMain: { flex: 1, gap: Spacing.half },
-  rowActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  iconButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+  swipeDeleteAction: {
+    width: 56,
+    minHeight: 76,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: Spacing.one,
+    backgroundColor: '#B3261E',
   },
   bottomBar: {
     height: 74,

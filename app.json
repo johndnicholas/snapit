@@ -4,11 +4,11 @@
     "slug": "snapit",
     "version": "1.0.0",
     "orientation": "default",
-    "icon": "./assets/snapit.png",
+    "icon": "./assets/snapit-bookmark.png",
     "scheme": "snapit",
     "userInterfaceStyle": "light",
     "ios": {
-      "icon": "./assets/snapit.icon",
+      "icon": "./assets/snapit-bookmark.png",
       "bundleIdentifier": "com.john-nicholas.snapit",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
@@ -33,10 +33,10 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#7A1F2B",
-          "image": "./assets/snapit.png",
+          "backgroundColor": "#FBF7F4",
+          "image": "./assets/images/login-image.png",
           "resizeMode": "contain",
-          "imageWidth": 200
+          "imageWidth": 180
         }
       ],
       "expo-sqlite",
