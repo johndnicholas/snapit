@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AlbumPicker } from '@/components/album-picker';
 import { AppFooter } from '@/components/app-footer';
 import { FavouriteStar } from '@/components/favourite-star';
+import { SnapsMap } from '@/components/snaps-map';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { TradePicker } from '@/components/trade-picker';
@@ -99,13 +100,6 @@ function confirmDelete(): Promise<boolean> {
       { text: 'Delete', style: 'destructive', onPress: () => resolve(true) },
     ])
   );
-}
-
-function mapsUrl(latitude: number, longitude: number) {
-  const point = `${latitude},${longitude}`;
-  return Platform.OS === 'ios'
-    ? `https://maps.apple.com/?ll=${point}&q=${point}`
-    : `https://www.google.com/maps/search/?api=1&query=${point}`;
 }
 
 function websiteUrl(website: string) {
@@ -395,37 +389,6 @@ export default function SnapDetailScreen() {
                 )}
               </Pressable>
             </ThemedView>
-            <ThemedText type="small" themeColor="textSecondary">
-              Uploaded {uploaded}
-            </ThemedText>
-            {snap.location ? (
-              <ThemedView type="backgroundElement" style={styles.locationCard}>
-                <ThemedView type="backgroundElement" style={styles.locationText}>
-                  <ThemedText type="smallBold">Location</ThemedText>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    {snap.location.latitude.toFixed(5)}, {snap.location.longitude.toFixed(5)}
-                    {snap.location.source === 'device' ? ' (phone location)' : ''}
-                  </ThemedText>
-                </ThemedView>
-                <Pressable
-                  onPress={() =>
-                    Linking.openURL(mapsUrl(snap.location!.latitude, snap.location!.longitude))
-                  }
-                  style={({ pressed }) => [
-                    styles.mapButton,
-                    { backgroundColor: theme.highlight, opacity: pressed ? 0.7 : 1 },
-                  ]}>
-                  <ThemedText type="smallBold" style={{ color: theme.onPrimary }}>
-                    Show on map
-                  </ThemedText>
-                </Pressable>
-              </ThemedView>
-            ) : (
-              <ThemedText type="small" themeColor="textSecondary">
-                No location saved for this photo.
-              </ThemedText>
-            )}
-
             <ThemedView style={styles.actionRow}>
               <Pressable
                 onPress={handleShare}
@@ -551,7 +514,9 @@ export default function SnapDetailScreen() {
             )}
 
             <ThemedView type="backgroundElement" style={styles.form}>
-              <ThemedView type="backgroundElement" style={styles.formHeader}>
+              <ThemedView
+                type="backgroundElement"
+                style={[styles.formHeader, { borderBottomColor: theme.textSecondary }]}>
                 <ThemedText type="smallBold">Details</ThemedText>
                 {!isEditing && (
                   <Pressable
@@ -679,6 +644,20 @@ export default function SnapDetailScreen() {
                 </ThemedText>
               )}
 
+              <ThemedText type="smallBold">Uploaded at</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {uploaded}
+              </ThemedText>
+
+              <ThemedText type="smallBold">Location</ThemedText>
+              {snap.location ? (
+                <SnapsMap compact snaps={[snap]} onOpenSnap={() => undefined} />
+              ) : (
+                <ThemedText type="small" themeColor="textSecondary">
+                  No location saved for this photo.
+                </ThemedText>
+              )}
+
               {savedMessage && <ThemedText type="small">{savedMessage}</ThemedText>}
 
               {isEditing && (
@@ -796,22 +775,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.one,
   },
-  locationCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
-  },
-  locationText: {
-    flex: 1,
-    gap: Spacing.half,
-  },
-  mapButton: {
-    borderRadius: 12,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-  },
   statusCard: {
     gap: Spacing.two,
     padding: Spacing.three,
@@ -826,6 +789,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    borderBottomWidth: 1,
+    paddingBottom: Spacing.two,
   },
   editButton: {
     flexDirection: 'row',

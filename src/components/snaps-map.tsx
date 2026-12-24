@@ -12,6 +12,7 @@ type LocatedSnap = Snap & { location: NonNullable<Snap['location']> };
 type Props = {
   snaps: Snap[];
   onOpenSnap: (snap: Snap) => void;
+  compact?: boolean;
 };
 
 // Load expo-maps at runtime so the rest of the app keeps working if the
@@ -52,7 +53,7 @@ function label(snap: Snap) {
   return snap.companyName ?? 'Unknown company';
 }
 
-export function SnapsMap({ snaps, onOpenSnap }: Props) {
+export function SnapsMap({ snaps, onOpenSnap, compact = false }: Props) {
   const theme = useTheme();
 
   const located = useMemo(
@@ -115,6 +116,16 @@ export function SnapsMap({ snaps, onOpenSnap }: Props) {
       />
     );
 
+  if (compact) {
+    return (
+      <ThemedView style={styles.compactContainer}>
+        <ThemedView style={[styles.compactMapFrame, { backgroundColor: theme.backgroundElement }]}>
+          {map}
+        </ThemedView>
+      </ThemedView>
+    );
+  }
+
   const hidden = snaps.length - located.length;
 
   return (
@@ -175,6 +186,15 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     gap: Spacing.two,
+  },
+  compactContainer: {
+    width: '100%',
+  },
+  compactMapFrame: {
+    width: '100%',
+    height: 160,
+    borderRadius: Spacing.three,
+    overflow: 'hidden',
   },
   mapFrame: {
     flex: 3,
