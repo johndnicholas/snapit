@@ -44,7 +44,17 @@ const MAX_BATCH_SIZE = 5;
 
 type DirectoryTab = 'directory' | 'favourites' | 'map';
 type FilterMenu = 'trade' | 'album' | 'sort' | null;
+type SortOrder = 'date-desc' | 'date-asc' | 'title-asc' | 'title-desc';
 type SnapSection = { title: string; data: Snap[] };
+
+const SORT_OPTIONS: { value: SortOrder; label: string }[] = [
+  { value: 'date-desc', label: 'Date newest first' },
+  { value: 'date-asc', label: 'Date oldest first' },
+  { value: 'title-asc', label: 'Title A–Z' },
+  { value: 'title-desc', label: 'Title Z–A' },
+];
+
+const SORT_LABELS = Object.fromEntries(SORT_OPTIONS.map((option) => [option.value, option.label])) as Record<SortOrder, string>;
 
 /** Turns any thrown value into readable text for the user. */
 function errorMessage(e: unknown): string {
@@ -79,7 +89,7 @@ function openSnap(snap: Snap) {
 }
 
 function sectionTitle(snap: Snap, company?: Company) {
-  const first = (company?.displayName ?? snap.companyName)?.trim().charAt(0).toUpperCase() ?? '';
+  const first = (snap.companyName ?? company?.displayName)?.trim().charAt(0).toUpperCase() ?? '';
   return /^[A-Z]$/.test(first) ? first : '#';
 }
 
@@ -106,8 +116,8 @@ function snapSearchText(snap: Snap, company?: Company) {
 }
 
 function displayCompanyName(snap: Snap, company?: Company) {
-  if (company?.displayName) return company.displayName;
   if (snap.companyName) return snap.companyName;
+  if (company?.displayName) return company.displayName;
   return isExtractionRunning(snap) ? 'Reading…' : 'Unknown company';
 }
 
@@ -139,7 +149,7 @@ function SnapRow({
       delayLongPress={400}
       accessibilityRole="button"
       accessibilityLabel={`Open ${companyName}`}
-      style={styles.snapRow}>
+      style={[styles.snapRow, { backgroundColor: theme.background }]}>
       <TradeImage trade={companyType} size={56} style={styles.avatar} />
 
       <ThemedView style={styles.snapDetails}>
@@ -245,7 +255,7 @@ export default function SnapsScreen() {
   const [isSearchingCompanies, setIsSearchingCompanies] = useState(false);
   const [companySearchError, setCompanySearchError] = useState<string | null>(null);
   const [tradeFilter, setTradeFilter] = useState<string | null>(null);
-  const [sortAscending, setSortAscending] = useState(true);
+  const [sortOrder, setSortOrder] = useState<SortOrder>('date-desc');
   const [filterMenu, setFilterMenu] = useState<FilterMenu>(null);
   const [activeTab, setActiveTab] = useState<DirectoryTab>(() =>
     viewParam === 'favourites' ? 'favourites' : viewParam === 'map' ? 'map' : 'directory'
@@ -372,14 +382,24 @@ export default function SnapsScreen() {
       .slice();
 
     filtered.sort((a, b) => {
+      if (sortOrder === 'date-desc' || sortOrder === 'date-asc') {
+        const first = new Date(a.uploadedAt).getTime();
+        const second = new Date(b.uploadedAt).getTime();
+        return sortOrder === 'date-desc' ? second - first : first - second;
+      }
+
       const first = displayCompanyName(a, linkedCompanies.get(a.id)).toLocaleLowerCase();
       const second = displayCompanyName(b, linkedCompanies.get(b.id)).toLocaleLowerCase();
-      return sortAscending ? first.localeCompare(second) : second.localeCompare(first);
+      return sortOrder === 'title-asc' ? first.localeCompare(second) : second.localeCompare(first);
     });
     return filtered;
-  }, [activeTab, albumSnapIds, linkedCompanies, query, snaps, sortAscending, tradeFilter]);
+  }, [activeTab, albumSnapIds, linkedCompanies, query, snaps, sortOrder, tradeFilter]);
 
   const sections = useMemo<SnapSection[]>(() => {
+    if (sortOrder === 'date-desc' || sortOrder === 'date-asc') {
+      return filteredSnaps.length ? [{ title: '', data: filteredSnaps }] : [];
+    }
+
     const grouped = new Map<string, Snap[]>();
     for (const snap of filteredSnaps) {
       const title = sectionTitle(snap, linkedCompanies.get(snap.id));
@@ -388,9 +408,14 @@ export default function SnapsScreen() {
       grouped.set(title, group);
     }
     return [...grouped.entries()]
-      .sort(([first], [second]) => (first === '#' ? 1 : second === '#' ? -1 : first.localeCompare(second)))
+      .sort(([first], [second]) => {
+        if (first === '#') return 1;
+        if (second === '#') return -1;
+        const comparison = first.localeCompare(second);
+        return sortOrder === 'title-asc' ? comparison : -comparison;
+      })
       .map(([title, data]) => ({ title, data }));
-  }, [filteredSnaps, linkedCompanies]);
+  }, [filteredSnaps, linkedCompanies, sortOrder]);
 
   useFocusEffect(
     useCallback(() => {
@@ -591,7 +616,7 @@ export default function SnapsScreen() {
       ? ['All trades', ...tradeOptions]
       : filterMenu === 'album'
         ? ['All albums', ...albums.map((album) => album.name)]
-        : ['A–Z', 'Z–A'];
+        : SORT_OPTIONS.map((option) => option.label);
 
   const pageTitle = activeTab === 'favourites' ? 'Favourites' : activeTab === 'map' ? 'Locations' : 'Snaps';
 
@@ -643,7 +668,7 @@ export default function SnapsScreen() {
           {filterButton(currentAlbum?.name ?? 'All albums', filterMenu === 'album' || !!albumFilter, () =>
             setFilterMenu(filterMenu === 'album' ? null : 'album')
           )}
-          {filterButton(sortAscending ? 'A–Z' : 'Z–A', filterMenu === 'sort' || !sortAscending, () =>
+          {filterButton(SORT_LABELS[sortOrder], filterMenu === 'sort', () =>
             setFilterMenu(filterMenu === 'sort' ? null : 'sort')
           )}
         </ThemedView>
@@ -656,7 +681,7 @@ export default function SnapsScreen() {
                   ? (tradeFilter ?? 'All trades') === option
                   : filterMenu === 'album'
                     ? (currentAlbum?.name ?? 'All albums') === option
-                    : (sortAscending ? 'A–Z' : 'Z–A') === option;
+                    : SORT_LABELS[sortOrder] === option;
               return (
                 <Pressable
                   key={option}
@@ -665,7 +690,10 @@ export default function SnapsScreen() {
                     if (filterMenu === 'album') {
                       setAlbumFilter(albums.find((album) => album.name === option)?.id ?? null);
                     }
-                    if (filterMenu === 'sort') setSortAscending(option === 'A–Z');
+                    if (filterMenu === 'sort') {
+                      const selectedSort = SORT_OPTIONS.find((sort) => sort.label === option);
+                      if (selectedSort) setSortOrder(selectedSort.value);
+                    }
                     closeMenu();
                   }}
                   style={({ pressed }) => [styles.filterOption, pressed && { backgroundColor: theme.backgroundSelected }]}>
@@ -733,11 +761,13 @@ export default function SnapsScreen() {
                 emptyState
               )
             }
-            renderSectionHeader={({ section }) => (
-              <ThemedView type="backgroundElement" style={styles.sectionHeader}>
-                <ThemedText type="smallBold">{section.title}</ThemedText>
-              </ThemedView>
-            )}
+            renderSectionHeader={({ section }) =>
+              section.title ? (
+                <ThemedView type="backgroundElement" style={styles.sectionHeader}>
+                  <ThemedText type="smallBold">{section.title}</ThemedText>
+                </ThemedView>
+              ) : null
+            }
             renderItem={({ item }) => (
               <SnapRow
                 snap={item}
@@ -996,6 +1026,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.one,
   },
   snapRow: {
+    width: '100%',
     minHeight: 76,
     flexDirection: 'row',
     alignItems: 'center',

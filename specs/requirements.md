@@ -75,6 +75,7 @@ Last updated: 5 December 2026.
 - **R13c.** After upload, each tile shows "Reading…" while its details are being read, then the company name (or "Couldn't read" if reading failed).
   - If the Edge Function can't be called at all (e.g. not deployed), the app records the failure on the snap itself, so it never shows "Reading…" indefinitely.
   - A snap still "processing" after 2 minutes is treated as stuck and shown as not read, with the option to read it again.
+  - The sort filter offers **Date newest first** by default, **Date oldest first**, **Title A–Z** and **Title Z–A**. Date sorting compares the snap upload timestamp; title sorting uses the displayed company title.
 - **R13d.** Tap a snap to open its detail screen.
 - **R13p.** **Favourite star:** every snap has a ☆/★ toggle — top-right of each grid tile, a column in the list and favourites tables, and in the snap detail screen's header. Tapping it updates straight away and is saved in the background; if saving fails the star reverts and an error is shown.
 - **R13k.** An **album bar** above the view switch: **All snaps**, one chip per album (name and snap count), and **Manage albums** (or **+ New album** when there are none). Choosing an album shows only its snaps in grid, list and map, with the album's description underneath. Photos added while an album is selected go straight into it. `/snaps?album=<id>` opens the page filtered to that album.

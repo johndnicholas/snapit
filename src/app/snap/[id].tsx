@@ -128,6 +128,7 @@ export default function SnapDetailScreen() {
   const [pickingAlbums, setPickingAlbums] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
 
   const loadAlbums = useCallback(async () => {
     if (!id) return;
@@ -223,6 +224,12 @@ export default function SnapDetailScreen() {
     setSavedMessage(null);
   };
 
+  const handleCancelEdit = () => {
+    if (snap) setForm(toForm(snap));
+    setSavedMessage(null);
+    setIsEditing(false);
+  };
+
   const handleSave = async () => {
     if (!snap || !isDirty) return;
     setIsSaving(true);
@@ -250,6 +257,7 @@ export default function SnapDetailScreen() {
       }
       await load();
       setSavedMessage('Saved.');
+      setIsEditing(false);
     } catch (e) {
       showError('Could not save', errorMessage(e));
     } finally {
@@ -278,7 +286,7 @@ export default function SnapDetailScreen() {
   const inputProps = (field: keyof Form): TextInputProps => ({
     value: form[field],
     onChangeText: setField(field),
-    editable: !isBusy,
+    editable: isEditing && !isBusy,
     placeholderTextColor: theme.textSecondary,
     style: [
       styles.input,
@@ -340,6 +348,8 @@ export default function SnapDetailScreen() {
       <Stack.Screen
         options={{
           title: snap.companyName ?? 'Snap',
+          headerBackVisible: false,
+          headerLeft: () => null,
           headerRight: () => (
             <FavouriteStar isFavourite={snap.isFavourite} onToggle={toggleFavourite} size={24} />
           ),
@@ -541,68 +551,140 @@ export default function SnapDetailScreen() {
             )}
 
             <ThemedView type="backgroundElement" style={styles.form}>
-              <ThemedText type="small">Company name</ThemedText>
-              <TextInput {...inputProps('companyName')} placeholder="Not found yet" />
+              <ThemedView type="backgroundElement" style={styles.formHeader}>
+                <ThemedText type="smallBold">Details</ThemedText>
+                {!isEditing && (
+                  <Pressable
+                    onPress={() => setIsEditing(true)}
+                    disabled={isBusy}
+                    accessibilityRole="button"
+                    accessibilityLabel="Edit snap details"
+                    style={({ pressed }) => [styles.editButton, { opacity: pressed ? 0.7 : 1 }]}>
+                    <SymbolView
+                      name={{ ios: 'pencil', android: 'edit', web: 'edit' }}
+                      size={18}
+                      tintColor={theme.highlight}
+                    />
+                    <ThemedText type="smallBold" themeColor="accent">
+                      Edit
+                    </ThemedText>
+                  </Pressable>
+                )}
+                {isEditing && (
+                  <Pressable
+                    onPress={handleCancelEdit}
+                    disabled={isSaving}
+                    accessibilityRole="button"
+                    accessibilityLabel="Cancel editing snap details"
+                    style={({ pressed }) => [styles.editButton, { opacity: pressed ? 0.7 : 1 }] }>
+                    <SymbolView
+                      name={{ ios: 'xmark', android: 'close', web: 'close' }}
+                      size={18}
+                      tintColor={theme.highlight}
+                    />
+                    <ThemedText type="smallBold" themeColor="accent">
+                      Cancel
+                    </ThemedText>
+                  </Pressable>
+                )}
+              </ThemedView>
+              <ThemedText type="smallBold">Company name</ThemedText>
+              {isEditing ? (
+                <TextInput {...inputProps('companyName')} placeholder="Not found yet" />
+              ) : (
+                <ThemedText type="small" themeColor={form.companyName ? 'text' : 'textSecondary'}>
+                  {form.companyName || 'Not found yet'}
+                </ThemedText>
+              )}
 
-              <ThemedText type="small">Type</ThemedText>
-              <TradePicker
-                value={form.companyType}
-                onChange={setField('companyType')}
-                disabled={isBusy}
-              />
+              <ThemedText type="smallBold">Type</ThemedText>
+              {isEditing ? (
+                <TradePicker value={form.companyType} onChange={setField('companyType')} disabled={isBusy} />
+              ) : (
+                <ThemedText type="small" themeColor={form.companyType ? 'text' : 'textSecondary'}>
+                  {form.companyType || 'Not found yet'}
+                </ThemedText>
+              )}
 
-              <ThemedText type="small">Website</ThemedText>
-              <TextInput
-                {...inputProps('companyWebsite')}
-                placeholder="Not found yet"
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="url"
-              />
+              <ThemedText type="smallBold">Website</ThemedText>
+              {isEditing ? (
+                <TextInput
+                  {...inputProps('companyWebsite')}
+                  placeholder="Not found yet"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="url"
+                />
+              ) : (
+                <ThemedText type="small" themeColor={form.companyWebsite ? 'text' : 'textSecondary'}>
+                  {form.companyWebsite || 'Not found yet'}
+                </ThemedText>
+              )}
               {!!snap.companyWebsite && (
                 <Pressable onPress={() => Linking.openURL(websiteUrl(snap.companyWebsite!))}>
                   <ThemedText type="linkPrimary">Open website</ThemedText>
                 </Pressable>
               )}
 
-              <ThemedText type="small">Phone number</ThemedText>
-              <TextInput
-                {...inputProps('companyPhone')}
-                placeholder="Not found yet"
-                keyboardType="phone-pad"
-              />
+              <ThemedText type="smallBold">Phone number</ThemedText>
+              {isEditing ? (
+                <TextInput {...inputProps('companyPhone')} placeholder="Not found yet" keyboardType="phone-pad" />
+              ) : (
+                <ThemedText type="small" themeColor={form.companyPhone ? 'text' : 'textSecondary'}>
+                  {form.companyPhone || 'Not found yet'}
+                </ThemedText>
+              )}
 
-              <ThemedText type="small">Email</ThemedText>
-              <TextInput
-                {...inputProps('companyEmail')}
-                placeholder="Not found yet"
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="email-address"
-                autoComplete="email"
-              />
+              <ThemedText type="smallBold">Email</ThemedText>
+              {isEditing ? (
+                <TextInput
+                  {...inputProps('companyEmail')}
+                  placeholder="Not found yet"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="email-address"
+                  autoComplete="email"
+                />
+              ) : (
+                <ThemedText type="small" themeColor={form.companyEmail ? 'text' : 'textSecondary'}>
+                  {form.companyEmail || 'Not found yet'}
+                </ThemedText>
+              )}
 
-              <ThemedText type="small">Description</ThemedText>
-              <TextInput
-                {...inputProps('description')}
-                placeholder="Not found yet"
-                multiline
-                style={[inputProps('description').style, styles.multiline]}
-              />
+              <ThemedText type="smallBold">Description</ThemedText>
+              {isEditing ? (
+                <TextInput
+                  {...inputProps('description')}
+                  placeholder="Not found yet"
+                  multiline
+                  style={[inputProps('description').style, styles.multiline]}
+                />
+              ) : (
+                <ThemedText type="small" themeColor={form.description ? 'text' : 'textSecondary'}>
+                  {form.description || 'Not found yet'}
+                </ThemedText>
+              )}
 
-              <ThemedText type="small">Notes</ThemedText>
-              <TextInput
-                {...inputProps('notes')}
-                placeholder="Add your own notes"
-                multiline
-                style={[inputProps('notes').style, styles.multiline]}
-              />
+              <ThemedText type="smallBold">Notes</ThemedText>
+              {isEditing ? (
+                <TextInput
+                  {...inputProps('notes')}
+                  placeholder="Add your own notes"
+                  multiline
+                  style={[inputProps('notes').style, styles.multiline]}
+                />
+              ) : (
+                <ThemedText type="small" themeColor={form.notes ? 'text' : 'textSecondary'}>
+                  {form.notes || 'No notes'}
+                </ThemedText>
+              )}
 
               {savedMessage && <ThemedText type="small">{savedMessage}</ThemedText>}
 
-              <Pressable
-                onPress={handleSave}
-                disabled={!isDirty || isBusy}
+              {isEditing && (
+                <Pressable
+                  onPress={handleSave}
+                  disabled={!isDirty || isBusy}
                 style={({ pressed }) => [
                   styles.button,
                   {
@@ -613,11 +695,12 @@ export default function SnapDetailScreen() {
                 {isSaving ? (
                   <ActivityIndicator color={theme.onPrimaryIcon} />
                 ) : (
-                  <ThemedText style={[styles.buttonText, { color: theme.onPrimary }]}>
+                  <ThemedText type="smallBold" style={{ color: theme.onPrimaryIcon }}>
                     Save
                   </ThemedText>
-                )}
-              </Pressable>
+                  )}
+                </Pressable>
+              )}
             </ThemedView>
 
           </ThemedView>
@@ -738,6 +821,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
+  },
+  formHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  editButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.one,
   },
   form: {
     gap: Spacing.two,

@@ -7,6 +7,7 @@ import {
 } from '@expo-google-fonts/geist';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { Colors, FontFamily } from '@/constants/theme';
@@ -78,7 +79,12 @@ function RootNavigator() {
         <Stack.Screen name="snaps" />
         <Stack.Screen
           name="snap/[id]"
-          options={{ headerShown: true, title: 'Snap', headerBackTitle: 'Snaps' }}
+          options={{
+            headerShown: true,
+            headerBackVisible: false,
+            headerLeft: () => null,
+            title: 'Snap',
+          }}
         />
         <Stack.Screen
           name="albums"
@@ -109,9 +115,11 @@ export default function RootLayout() {
   const ready = fontsLoaded || !!fontError;
 
   return (
-    <ThemeProvider value={navigationTheme(colorScheme)}>
-      <AuthProvider>{ready ? <RootNavigator /> : null}</AuthProvider>
-      <AnimatedSplashOverlay />
-    </ThemeProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider value={navigationTheme(colorScheme)}>
+        <AuthProvider>{ready ? <RootNavigator /> : null}</AuthProvider>
+        <AnimatedSplashOverlay />
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }
