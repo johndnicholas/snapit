@@ -8,7 +8,7 @@ import { AccountButton } from '@/components/account-button';
 import { SnapitBrand } from '@/components/snapit-brand';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { deleteAccount } from '@/lib/account';
 import { useSession } from '@/lib/auth-context';
@@ -49,10 +49,11 @@ export default function ProfileScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
+      <ThemedView style={[styles.panel, { backgroundColor: theme.background, borderLeftColor: theme.backgroundSelected }]}>
+        <SafeAreaView style={styles.safeArea}>
         <ThemedView style={styles.header}>
           <SnapitBrand title="Your account" onPress={() => router.replace('/menu')} />
-          <AccountButton />
+          <AccountButton close />
         </ThemedView>
         <ThemedView style={styles.content}>
           <ThemedView style={styles.iconCircle}>
@@ -123,7 +124,8 @@ export default function ProfileScreen() {
             </ThemedText>
           </Pressable>
         </ThemedView>
-      </SafeAreaView>
+        </SafeAreaView>
+      </ThemedView>
 
       <Modal
         visible={isDeleteModalVisible}
@@ -170,11 +172,16 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, flexDirection: 'row', justifyContent: 'center' },
+  container: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end', backgroundColor: 'transparent' },
+  panel: {
+    flex: 1,
+    width: '92%',
+    maxWidth: 560,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+  },
   safeArea: {
     flex: 1,
     width: '100%',
-    maxWidth: MaxContentWidth,
     paddingHorizontal: Spacing.four,
   },
   header: {

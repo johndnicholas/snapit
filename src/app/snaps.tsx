@@ -14,6 +14,7 @@ import {
     StyleSheet,
     TextInput
 } from 'react-native';
+import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AccountButton } from '@/components/account-button';
@@ -131,14 +132,14 @@ function SnapRow({
   const companyType = snap.companyType || company?.companyType;
   const area = snap.location ? 'Located' : 'Area not set';
 
-  return (
+  const row = (
     <Pressable
       onPress={onOpen}
       onLongPress={onDelete}
       delayLongPress={400}
       accessibilityRole="button"
       accessibilityLabel={`Open ${companyName}`}
-      style={({ pressed }) => [styles.snapRow, pressed && { backgroundColor: theme.backgroundElement }]}>
+      style={styles.snapRow}>
       <TradeImage trade={companyType} size={56} style={styles.avatar} />
 
       <ThemedView style={styles.snapDetails}>
@@ -177,6 +178,28 @@ function SnapRow({
         />
       </Pressable>
     </Pressable>
+  );
+
+  if (Platform.OS === 'web') return row;
+
+  return (
+    <Swipeable
+      renderRightActions={() => (
+        <Pressable
+          onPress={onDelete}
+          accessibilityRole="button"
+          accessibilityLabel={`Delete ${companyName}`}
+          style={({ pressed }) => [styles.swipeDeleteAction, { opacity: pressed ? 0.75 : 1 }]}>
+          <SymbolView name={{ ios: 'trash', android: 'delete', web: 'delete' }} size={22} tintColor="#FFFFFF" />
+          <ThemedText type="smallBold" style={{ color: '#FFFFFF' }}>
+            Delete
+          </ThemedText>
+        </Pressable>
+      )}
+      overshootRight={false}
+      rightThreshold={40}>
+      {row}
+    </Swipeable>
   );
 }
 
@@ -993,6 +1016,14 @@ const styles = StyleSheet.create({
   },
   rowStar: {
     width: 31,
+  },
+  swipeDeleteAction: {
+    width: 92,
+    minHeight: 76,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.one,
+    backgroundColor: '#B3261E',
   },
   callButton: {
     width: 42,

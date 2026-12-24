@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -35,6 +35,7 @@ import {
 } from '@/lib/contact';
 import { shareSnap } from '@/lib/share';
 import {
+    deleteSnap,
     extractSnapDetails,
     getSnap,
     isExtractionRunning,
@@ -89,6 +90,17 @@ function showError(title: string, message: string) {
   else Alert.alert(title, message);
 }
 
+function confirmDelete(): Promise<boolean> {
+  const message = 'This permanently deletes the snap and its image.';
+  if (Platform.OS === 'web') return Promise.resolve(window.confirm(`Delete snap?\n\n${message}`));
+  return new Promise((resolve) =>
+    Alert.alert('Delete snap?', message, [
+      { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+      { text: 'Delete', style: 'destructive', onPress: () => resolve(true) },
+    ])
+  );
+}
+
 function mapsUrl(latitude: number, longitude: number) {
   const point = `${latitude},${longitude}`;
   return Platform.OS === 'ios'
@@ -115,6 +127,7 @@ export default function SnapDetailScreen() {
   const [albumIds, setAlbumIds] = useState<string[]>([]);
   const [pickingAlbums, setPickingAlbums] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const loadAlbums = useCallback(async () => {
     if (!id) return;
@@ -169,6 +182,18 @@ export default function SnapDetailScreen() {
       showError('Could not share', errorMessage(e));
     } finally {
       setIsSharing(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!snap || !(await confirmDelete())) return;
+    setIsDeleting(true);
+    try {
+      await deleteSnap(snap);
+      router.back();
+    } catch (e) {
+      showError('Could not delete snap', errorMessage(e));
+      setIsDeleting(false);
     }
   };
 
@@ -434,6 +459,25 @@ export default function SnapDetailScreen() {
                   />
                 </Pressable>
               ))}
+              <Pressable
+                onPress={handleDelete}
+                disabled={isDeleting || isSaving || isReading || isSharing}
+                accessibilityRole="button"
+                accessibilityLabel="Delete snap"
+                style={({ pressed }) => [
+                  styles.actionButton,
+                  { backgroundColor: theme.danger, borderColor: theme.danger, opacity: isDeleting ? 0.4 : pressed ? 0.7 : 1 },
+                ]}>
+                {isDeleting ? (
+                  <ActivityIndicator size="small" color={theme.onPrimaryIcon} />
+                ) : (
+                  <SymbolView
+                    name={{ ios: 'trash.fill', android: 'delete', web: 'delete' }}
+                    size={20}
+                    tintColor={theme.onPrimaryIcon}
+                  />
+                )}
+              </Pressable>
             </ThemedView>
 
             <ThemedView type="backgroundElement" style={styles.statusCard}>

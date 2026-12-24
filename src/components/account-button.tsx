@@ -6,22 +6,31 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 type Props = {
+  close?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
 /** Opens the signed-in user's account page. */
-export function AccountButton({ style }: Props) {
+export function AccountButton({ close = false, style }: Props) {
   const theme = useTheme();
+  const handlePress = () => {
+    if (close) router.back();
+    else router.push('/profile');
+  };
 
   return (
     <Pressable
-      onPress={() => router.push('/profile')}
+      onPress={handlePress}
       hitSlop={10}
       accessibilityRole="button"
-      accessibilityLabel="Open your account"
+      accessibilityLabel={close ? 'Close your account panel' : 'Open your account'}
       style={({ pressed }) => [styles.button, style, pressed && styles.pressed]}>
       <SymbolView
-        name={{ ios: 'person.circle', android: 'account_circle', web: 'account_circle' }}
+        name={
+          close
+            ? { ios: 'xmark.circle', android: 'close', web: 'close' }
+            : { ios: 'person.circle', android: 'account_circle', web: 'account_circle' }
+        }
         size={32}
         tintColor={theme.highlight}
       />

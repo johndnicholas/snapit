@@ -65,7 +65,15 @@ function RootNavigator() {
       {/* Signed in: when the session appears, the router redirects to the top-level menu.
           Signing out sends the user back to index. */}
       <Stack.Protected guard={isSignedIn}>
-        <Stack.Screen name="profile" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="profile"
+          options={{
+            headerShown: false,
+            presentation: 'transparentModal',
+            animation: 'slide_from_right',
+            contentStyle: { backgroundColor: 'transparent' },
+          }}
+        />
         <Stack.Screen name="terms" options={{ headerShown: false }} />
         <Stack.Screen name="snaps" />
         <Stack.Screen
