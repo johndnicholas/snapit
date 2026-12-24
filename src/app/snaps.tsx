@@ -28,7 +28,7 @@ import { FontFamily, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { addSnapToAlbum, listAlbumCompanies, listAlbums, listAlbumSnapIds, type Album } from '@/lib/albums';
 import { useSession } from '@/lib/auth-context';
-import { listMySnapCompanies, searchCompanies, type Company } from '@/lib/companies';
+import { listMySnapCompanies, type Company } from '@/lib/companies';
 import { locationFromExif } from '@/lib/photo-location';
 import {
     deleteSnap,
@@ -248,9 +248,6 @@ export default function SnapsScreen() {
   const [albumSnapIds, setAlbumSnapIds] = useState<Set<string> | null>(null);
   const [albumCompanies, setAlbumCompanies] = useState<Company[]>([]);
   const [query, setQuery] = useState('');
-  const [companyResults, setCompanyResults] = useState<Company[]>([]);
-  const [isSearchingCompanies, setIsSearchingCompanies] = useState(false);
-  const [companySearchError, setCompanySearchError] = useState<string | null>(null);
   const [tradeFilter, setTradeFilter] = useState<string | null>(null);
   const [sortOrder, setSortOrder] = useState<SortOrder>('date-desc');
   const [filterMenu, setFilterMenu] = useState<FilterMenu>(null);
@@ -271,39 +268,6 @@ export default function SnapsScreen() {
       setActiveTab(viewParam);
     }
   }, [albumParam, viewParam]);
-
-  useEffect(() => {
-    const search = query.trim();
-    if (search.length < 2) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setCompanyResults([]);
-      setCompanySearchError(null);
-      setIsSearchingCompanies(false);
-      return;
-    }
-
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      setIsSearchingCompanies(true);
-      setCompanySearchError(null);
-      try {
-        const results = await searchCompanies(search);
-        if (!cancelled) setCompanyResults(results);
-      } catch (e) {
-        if (!cancelled) {
-          setCompanyResults([]);
-          setCompanySearchError(errorMessage(e));
-        }
-      } finally {
-        if (!cancelled) setIsSearchingCompanies(false);
-      }
-    }, 250);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [query]);
 
   const loadSnaps = useCallback(async () => {
     try {
@@ -578,7 +542,7 @@ export default function SnapsScreen() {
               ? `No private snaps in “${currentAlbum.name}”`
               : `No snaps in “${currentAlbum.name}” yet`
             : query.trim() || tradeFilter
-              ? 'No matching snaps'
+              ? 'No matches'
               : 'No snaps yet'}
       </ThemedText>
       <ThemedText type="small" themeColor="textSecondary" style={styles.centered}>
@@ -702,28 +666,6 @@ export default function SnapsScreen() {
           </ThemedView>
         )}
 
-        {query.trim().length >= 2 && !isLoading && (
-          <ThemedView type="backgroundElement" style={styles.companySearchResults}>
-            <ThemedView style={styles.companyResultsHeading}>
-              <ThemedText type="smallBold">Companies</ThemedText>
-              {isSearchingCompanies && <ActivityIndicator size="small" color={theme.highlight} />}
-            </ThemedView>
-            {companySearchError ? (
-              <ThemedText type="small" style={{ color: theme.danger }}>
-                Company search unavailable: {companySearchError}
-              </ThemedText>
-            ) : companyResults.length ? (
-              companyResults.map((company) => <CompanyRow key={company.id} company={company} />)
-            ) : (
-              !isSearchingCompanies && (
-                <ThemedText type="small" themeColor="textSecondary">
-                  No matching companies.
-                </ThemedText>
-              )
-            )}
-          </ThemedView>
-        )}
-
         {currentAlbum && albumCompanies.length > 0 && (
           <ThemedView type="backgroundElement" style={styles.companySearchResults}>
             <ThemedView style={styles.companyResultsHeading}>
@@ -749,15 +691,7 @@ export default function SnapsScreen() {
             contentContainerStyle={!sections.length ? styles.centerFill : styles.listContent}
             refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />}
             stickySectionHeadersEnabled={false}
-            ListEmptyComponent={
-              companyResults.length ? (
-                <ThemedText type="small" themeColor="textSecondary" style={styles.companyResultsEmpty}>
-                  No matching private snaps.
-                </ThemedText>
-              ) : (
-                emptyState
-              )
-            }
+            ListEmptyComponent={emptyState}
             renderSectionHeader={({ section }) =>
               section.title ? (
                 <ThemedView type="backgroundElement" style={styles.sectionHeader}>

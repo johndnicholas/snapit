@@ -216,7 +216,6 @@ export default function AlbumsScreen() {
               paddingRight: Spacing.four + insets.right,
               paddingBottom: Spacing.three,
             },
-            !visibleAlbums.length && styles.centerFill,
           ]}
           refreshControl={
             <RefreshControl
@@ -300,7 +299,7 @@ export default function AlbumsScreen() {
                   styles.primaryButton,
                   { backgroundColor: theme.highlight, opacity: pressed ? 0.7 : 1 },
                 ]}>
-                <ThemedText type="smallBold" style={{ color: theme.onPrimary }}>
+                <ThemedText type="smallBold" style={{ color: theme.onPrimaryIcon }}>
                   Create an album
                 </ThemedText>
               </Pressable>
