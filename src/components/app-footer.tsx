@@ -4,6 +4,7 @@ import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -12,14 +13,16 @@ type FooterTarget = 'snaps' | 'favourites' | 'albums' | 'map' | 'search';
 
 type Props = {
   active: FooterTarget;
+  onAddSnap?: () => void;
 };
 
-export function AppFooter({ active }: Props) {
+export function AppFooter({ active, onAddSnap }: Props) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
 
   const tab = (target: FooterTarget, onPress: () => void) => {
     const selected = active === target;
+    const label = target === 'snaps' ? 'Contacts' : target === 'favourites' ? 'Favourites' : 'Albums';
     return (
       <Pressable
         key={target}
@@ -64,6 +67,9 @@ export function AppFooter({ active }: Props) {
             style={styles.imageIcon}
           />
         )}
+        <ThemedText type="small" style={styles.tabLabel}>
+          {label}
+        </ThemedText>
       </Pressable>
     );
   };
@@ -77,6 +83,23 @@ export function AppFooter({ active }: Props) {
       {tab('snaps', () => router.replace('/snaps'))}
       {tab('favourites', () => router.replace('/snaps?view=favourites'))}
       {tab('albums', () => router.replace('/albums'))}
+      <Pressable
+        onPress={onAddSnap ?? (() => router.push('/snaps?add=1'))}
+        accessibilityRole="button"
+        accessibilityLabel="Take snap"
+        style={({ pressed }) => [
+          styles.tab,
+          { opacity: pressed ? 0.65 : 1 },
+        ]}>
+        <Image
+          source={require('@/assets/images/tabIcons/camera.png')}
+          contentFit="contain"
+          style={[styles.cameraIcon, { tintColor: theme.highlight }]}
+        />
+        <ThemedText type="small" style={styles.tabLabel}>
+          Add Snap
+        </ThemedText>
+      </Pressable>
     </ThemedView>
   );
 }
@@ -96,7 +119,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  tabLabel: {
+    marginTop: 2,
+    textAlign: 'center',
+  },
   imageIcon: {
+    width: 29,
+    height: 29,
+  },
+  cameraIcon: {
     width: 29,
     height: 29,
   },

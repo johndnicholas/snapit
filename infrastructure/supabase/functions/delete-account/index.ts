@@ -48,12 +48,22 @@ Deno.serve(async (req) => {
 
   const userId = userData.user.id;
   try {
+    const { error: logError } = await admin.from('user_logs').insert({
+      user_id: userId,
+      action: 8,
+      message: `Account closed (${userId})`,
+    });
+    if (logError) throw new Error(`Could not record account closure: ${logError.message}`);
+
     const objectPaths = await listObjectPaths(admin, userId);
     for (let index = 0; index < objectPaths.length; index += 100) {
       const batch = objectPaths.slice(index, index + 100);
       const { error } = await admin.storage.from('snaps').remove(batch);
       if (error) throw new Error(`Could not remove snap images: ${error.message}`);
     }
+
+    const { error: logsDeleteError } = await admin.from('user_logs').delete().eq('user_id', userId);
+    if (logsDeleteError) throw new Error(`Could not remove audit logs: ${logsDeleteError.message}`);
 
     // Auth/profile cascade removes the user's snaps, albums, album links and memberships.
     // Shared company records are preserved by the account-deletion migration.

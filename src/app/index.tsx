@@ -19,6 +19,7 @@ import { FontFamily, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { checkEmailExists, isValidEmail, sendPasswordReset } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
+import { logUserAction } from '@/lib/user-logs';
 
 type Mode = 'signIn' | 'signUp';
 type EmailStatus = 'unchecked' | 'checking' | 'checked';
@@ -131,6 +132,8 @@ export default function HomeScreen() {
       if (signInError) {
         setError(signInError.message);
         setCanResetPassword(checkResult.exists === true && signInError.code === 'invalid_credentials');
+      } else {
+        void logUserAction(0).catch((loggingError) => console.warn('Could not record login', loggingError));
       }
     } else {
       const { data, error: signUpError } = await supabase.auth.signUp({
@@ -139,6 +142,8 @@ export default function HomeScreen() {
       });
       if (signUpError) {
         setError(signUpError.message);
+      } else if (data.session) {
+        void logUserAction(0).catch((loggingError) => console.warn('Could not record login', loggingError));
       } else if (!data.session) {
         // Email confirmation is on: no session until the user clicks the link.
         setNotice(`Account created. Check ${email.trim()} for a confirmation link, then log in.`);

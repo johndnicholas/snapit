@@ -44,17 +44,20 @@ export function AnimatedSplashOverlay() {
   );
 
   return (
-    <Animated.View
+    <View
       onLayout={() => {
         void SplashScreen.hideAsync();
       }}
-      entering={splashKeyframe.duration(SPLASH_DURATION).withCallback((finished) => {
-        'worklet';
-        if (finished) scheduleOnRN(setVisible, false);
-      })}
       style={styles.splashOverlay}>
-      {splashContent}
-    </Animated.View>
+      <Animated.View
+        entering={splashKeyframe.duration(SPLASH_DURATION).withCallback((finished) => {
+          'worklet';
+          if (finished) scheduleOnRN(setVisible, false);
+        })}
+        style={styles.splashContentLayer}>
+        {splashContent}
+      </Animated.View>
+    </View>
   );
 }
 
@@ -115,6 +118,11 @@ const styles = StyleSheet.create({
   loginImage: {
     width: 180,
     height: 179,
+  },
+  splashContentLayer: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   splashOverlay: {
     ...StyleSheet.absoluteFill,

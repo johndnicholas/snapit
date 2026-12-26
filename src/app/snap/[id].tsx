@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AccountButton } from '@/components/account-button';
 import { AlbumPicker } from '@/components/album-picker';
 import { AppFooter } from '@/components/app-footer';
+import { ChoicePicker } from '@/components/choice-picker';
 import { FavouriteStar } from '@/components/favourite-star';
 import { SnapitBrand } from '@/components/snapit-brand';
 import { SnapsMap } from '@/components/snaps-map';
@@ -35,6 +36,7 @@ import {
     isUkMobile,
     textCompany,
     validEmail,
+    validPhone
 } from '@/lib/contact';
 import { shareSnap } from '@/lib/share';
 import {
@@ -45,7 +47,9 @@ import {
     linkExtractedCompany,
     setFavourite,
     updateSnapDetails,
-    type Snap
+    type RecommendationSource,
+    type Snap,
+    type WouldUseAgain
 } from '@/lib/snaps';
 
 type Form = {
@@ -56,7 +60,12 @@ type Form = {
   companyEmail: string;
   description: string;
   notes: string;
+  personallyUsed: boolean;
+  wouldUseAgain: WouldUseAgain | null;
+  recommendationSource: RecommendationSource | null;
 };
+
+type TextField = Exclude<keyof Form, 'personallyUsed' | 'wouldUseAgain' | 'recommendationSource'>;
 
 const EMPTY_FORM: Form = {
   companyName: '',
@@ -66,7 +75,25 @@ const EMPTY_FORM: Form = {
   companyEmail: '',
   description: '',
   notes: '',
+  personallyUsed: false,
+  wouldUseAgain: null,
+  recommendationSource: null,
 };
+
+const WOULD_USE_AGAIN_OPTIONS: readonly { value: WouldUseAgain; label: string }[] = [
+  { value: 0, label: 'No' },
+  { value: 2, label: 'Unsure' },
+  { value: 3, label: 'Yes' },
+];
+
+const RECOMMENDATION_SOURCE_OPTIONS: readonly { value: RecommendationSource; label: string }[] = [
+  { value: 0, label: 'Recommendation' },
+  { value: 1, label: 'Personal network' },
+  { value: 2, label: 'Snapped' },
+  { value: 3, label: 'Found online' },
+  { value: 4, label: 'Advert' },
+  { value: 5, label: 'Other' },
+];
 
 function toForm(snap: Snap): Form {
   return {
@@ -77,6 +104,9 @@ function toForm(snap: Snap): Form {
     companyEmail: snap.companyEmail ?? '',
     description: snap.description ?? '',
     notes: snap.notes ?? '',
+    personallyUsed: snap.personallyUsed,
+    wouldUseAgain: snap.wouldUseAgain,
+    recommendationSource: snap.recommendationSource,
   };
 }
 
@@ -215,7 +245,7 @@ export default function SnapDetailScreen() {
   const isBusy = isSaving || isReading;
   const extractionRunning = isReading || (!!snap && isExtractionRunning(snap));
 
-  const setField = (field: keyof Form) => (value: string) => {
+  const setField = (field: TextField) => (value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
     setSavedMessage(null);
   };
@@ -228,6 +258,14 @@ export default function SnapDetailScreen() {
 
   const handleSave = async () => {
     if (!snap || !isDirty) return;
+    if (form.companyPhone.trim() && !validPhone(form.companyPhone)) {
+      showError('Invalid telephone number', 'Enter a valid number using digits, spaces and standard separators.');
+      return;
+    }
+    if (form.companyEmail.trim() && !validEmail(form.companyEmail)) {
+      showError('Invalid email address', 'Enter a valid email address.');
+      return;
+    }
     setIsSaving(true);
     try {
       const value = (text: string) => text.trim() || null;
@@ -247,6 +285,9 @@ export default function SnapDetailScreen() {
         companyEmail: details.company_email,
         description: details.description,
         notes: value(form.notes),
+        personallyUsed: form.personallyUsed,
+        wouldUseAgain: form.wouldUseAgain,
+        recommendationSource: form.recommendationSource,
       });
       if (details.company_name || details.company_phone || details.company_email) {
         await linkExtractedCompany(snap.id, details);
@@ -279,7 +320,7 @@ export default function SnapDetailScreen() {
     }
   };
 
-  const inputProps = (field: keyof Form): TextInputProps => ({
+  const inputProps = (field: TextField): TextInputProps => ({
     value: form[field],
     onChangeText: setField(field),
     editable: isEditing && !isBusy,
@@ -294,32 +335,38 @@ export default function SnapDetailScreen() {
     ],
   });
 
-  const showStatusCard =
-    !snap || extractionRunning || snap.extractionStatus !== 'done';
+  const showStatusCard = extractionRunning || snap?.extractionStatus === 'failed';
 
   // Contact buttons appear only when the saved details support them.
-  const email = validEmail(snap?.companyEmail);
+  const rawEmail = snap?.companyEmail?.trim().replace(/^mailto:/i, '') || null;
+  const email = validEmail(rawEmail) ?? rawEmail;
   const phone = dialableNumber(snap?.companyPhone);
-  const contactButtons = [
-    email && {
+  const contactOptions = [
+    {
       key: 'email',
       label: 'Email',
+      available: !!email,
       accessibilityLabel: `Email ${snap?.companyName ?? 'the company'}`,
-      onPress: () => emailCompany(email),
+      onPress: email ? () => emailCompany(email) : undefined,
     },
-    phone && isUkMobile(phone) && {
+    {
       key: 'text',
-      label: 'Text',
-      accessibilityLabel: `Text ${snap?.companyName ?? 'the company'}`,
-      onPress: () => textCompany(phone),
+      label: 'SMS',
+      available: !!phone && isUkMobile(phone),
+      accessibilityLabel: `Send SMS to ${snap?.companyName ?? 'the company'}`,
+      onPress: phone && isUkMobile(phone) ? () => textCompany(phone) : undefined,
     },
-    phone && {
+    {
       key: 'call',
       label: 'Call',
+      available: !!phone,
       accessibilityLabel: `Call ${snap?.companyName ?? 'the company'}`,
-      onPress: () => callCompany(phone),
+      onPress: phone ? () => callCompany(phone) : undefined,
     },
-  ].filter((b): b is { key: string; label: string; accessibilityLabel: string; onPress: () => Promise<void> } => !!b);
+  ];
+  const contactButtons = contactOptions.filter(
+    (button): button is typeof button & { onPress: () => Promise<void> } => !!button.onPress
+  );
 
   if (isLoading) {
     return (
@@ -351,7 +398,38 @@ export default function SnapDetailScreen() {
           },
         ]}>
         <SnapitBrand title={snap.companyName ?? 'Snap'} onPress={() => router.replace('/snaps')} />
-        <AccountButton />
+        <ThemedView style={styles.headerRight}>
+          <ThemedView style={styles.headerContactRow}>
+            {contactOptions.map((button) => (
+              <Pressable
+                key={button.key}
+                onPress={button.onPress}
+                disabled={!button.available}
+                accessibilityRole="button"
+                accessibilityLabel={button.accessibilityLabel}
+                style={({ pressed }) => [
+                  styles.headerContactButton,
+                  {
+                    backgroundColor: theme.accentSoft,
+                    opacity: !button.available ? 0.35 : pressed ? 0.65 : 1,
+                  },
+                ]}>
+                <SymbolView
+                  name={
+                    button.key === 'email'
+                      ? { ios: 'envelope.fill', android: 'email', web: 'email' }
+                      : button.key === 'text'
+                        ? { ios: 'message.fill', android: 'sms', web: 'sms' }
+                        : { ios: 'phone.fill', android: 'phone', web: 'phone' }
+                  }
+                  size={18}
+                  tintColor={button.available ? theme.highlight : theme.textSecondary}
+                />
+              </Pressable>
+            ))}
+          </ThemedView>
+          <AccountButton />
+        </ThemedView>
       </ThemedView>
       <KeyboardAvoidingView
         style={styles.flex}
@@ -365,40 +443,6 @@ export default function SnapDetailScreen() {
           ]}
           keyboardShouldPersistTaps="handled">
           <ThemedView style={styles.content}>
-            <ThemedView style={styles.photoWrap}>
-              <Image
-                source={snap.url ? { uri: snap.url } : undefined}
-                style={[styles.photo, { backgroundColor: theme.backgroundElement }]}
-                contentFit="contain"
-                transition={150}
-              />
-              <Pressable
-                onPress={handleReadAgain}
-                disabled={isBusy || extractionRunning}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Read details from photo again"
-                accessibilityHint="Replaces company name, type, website, phone, email and description. Notes are kept."
-                style={({ pressed }) => [
-                  styles.refreshButton,
-                  {
-                    backgroundColor: theme.highlight,
-                    opacity: isBusy && !extractionRunning ? 0.5 : pressed ? 0.7 : 1,
-                  },
-                ]}>
-                {extractionRunning ? (
-                  <ActivityIndicator size="small" color="#ffffff" />
-                ) : (
-                  <ThemedText style={styles.refreshIcon}>↻</ThemedText>
-                )}
-              </Pressable>
-              <FavouriteStar
-                isFavourite={snap.isFavourite}
-                onToggle={toggleFavourite}
-                size={28}
-                style={styles.photoFavouriteButton}
-              />
-            </ThemedView>
             <ThemedView style={styles.actionRow}>
               <Pressable
                 onPress={handleShare}
@@ -520,14 +564,7 @@ export default function SnapDetailScreen() {
                       Tap ↻ on the photo to try again.
                     </ThemedText>
                   </>
-                ) : (
-                  <>
-                    <ThemedText type="smallBold">Details haven’t been read yet</ThemedText>
-                    <ThemedText type="small" themeColor="textSecondary">
-                      Tap ↻ on the photo to read them.
-                    </ThemedText>
-                  </>
-                )}
+                ) : null}
               </ThemedView>
             )}
 
@@ -693,6 +730,84 @@ export default function SnapDetailScreen() {
                 </ThemedText>
               )}
 
+              <ThemedView style={[styles.favouriteRow, { backgroundColor: 'transparent' }]}>
+                <ThemedText type="smallBold">Favourite</ThemedText>
+                <FavouriteStar
+                  isFavourite={snap.isFavourite}
+                  onToggle={toggleFavourite}
+                  size={28}
+                />
+              </ThemedView>
+
+              <ThemedText type="smallBold">I&apos;ve used them</ThemedText>
+              {isEditing ? (
+                <ThemedView style={styles.binaryRow}>
+                  {[{ value: false, label: 'No' }, { value: true, label: 'Yes' }].map((option) => (
+                    <Pressable
+                      key={option.label}
+                      onPress={() => setForm((current) => ({ ...current, personallyUsed: option.value }))}
+                      style={({ pressed }) => [
+                        styles.binaryOption,
+                        {
+                          backgroundColor: form.personallyUsed === option.value ? theme.highlight : theme.background,
+                          borderColor: theme.backgroundSelected,
+                          opacity: pressed ? 0.7 : 1,
+                        },
+                      ]}>
+                      <ThemedText
+                        type="smallBold"
+                        style={{ color: form.personallyUsed === option.value ? theme.onPrimaryIcon : theme.text }}>
+                        {option.label}
+                      </ThemedText>
+                    </Pressable>
+                  ))}
+                </ThemedView>
+              ) : (
+                <ThemedText type="small">{form.personallyUsed ? 'Yes' : 'No'}</ThemedText>
+              )}
+
+              <ThemedText type="smallBold">Would you use them again?</ThemedText>
+              {isEditing ? (
+                <ThemedView style={styles.binaryRow}>
+                  {WOULD_USE_AGAIN_OPTIONS.map((option) => (
+                    <Pressable
+                      key={option.value}
+                      onPress={() => setForm((current) => ({ ...current, wouldUseAgain: option.value }))}
+                      style={({ pressed }) => [
+                        styles.binaryOption,
+                        {
+                          backgroundColor: form.wouldUseAgain === option.value ? theme.highlight : theme.background,
+                          borderColor: theme.backgroundSelected,
+                          opacity: pressed ? 0.7 : 1,
+                        },
+                      ]}>
+                      <ThemedText type="smallBold" style={{ color: form.wouldUseAgain === option.value ? theme.onPrimaryIcon : theme.text }}>
+                        {option.label}
+                      </ThemedText>
+                    </Pressable>
+                  ))}
+                </ThemedView>
+              ) : (
+                <ThemedText type="small">
+                  {WOULD_USE_AGAIN_OPTIONS.find((option) => option.value === form.wouldUseAgain)?.label ?? 'Not set'}
+                </ThemedText>
+              )}
+
+              <ThemedText type="smallBold">How did I find them?</ThemedText>
+              {isEditing ? (
+                <ChoicePicker
+                  label="How did I find them?"
+                  value={form.recommendationSource}
+                  options={RECOMMENDATION_SOURCE_OPTIONS}
+                  onChange={(value) => setForm((current) => ({ ...current, recommendationSource: value }))}
+                  disabled={isBusy}
+                />
+              ) : (
+                <ThemedText type="small">
+                  {RECOMMENDATION_SOURCE_OPTIONS.find((option) => option.value === form.recommendationSource)?.label ?? 'Not set'}
+                </ThemedText>
+              )}
+
               <ThemedText type="smallBold">Uploaded at</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
                 {uploaded}
@@ -729,6 +844,35 @@ export default function SnapDetailScreen() {
                   )}
                 </Pressable>
               )}
+            </ThemedView>
+
+            <ThemedView style={styles.photoWrap}>
+              <Image
+                source={snap.url ? { uri: snap.url } : undefined}
+                style={[styles.photo, { backgroundColor: theme.backgroundElement }]}
+                contentFit="contain"
+                transition={150}
+              />
+              <Pressable
+                onPress={handleReadAgain}
+                disabled={isBusy || extractionRunning}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Read details from photo again"
+                accessibilityHint="Replaces company name, type, website, phone, email and description. Notes are kept."
+                style={({ pressed }) => [
+                  styles.refreshButton,
+                  {
+                    backgroundColor: theme.highlight,
+                    opacity: isBusy && !extractionRunning ? 0.5 : pressed ? 0.7 : 1,
+                  },
+                ]}>
+                {extractionRunning ? (
+                  <ActivityIndicator size="small" color="#ffffff" />
+                ) : (
+                  <ThemedText style={styles.refreshIcon}>↻</ThemedText>
+                )}
+              </Pressable>
             </ThemedView>
 
           </ThemedView>
@@ -777,6 +921,25 @@ const styles = StyleSheet.create({
   scroll: {
     alignItems: 'center',
     paddingVertical: Spacing.four,
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    backgroundColor: 'transparent',
+  },
+  headerContactRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    backgroundColor: 'transparent',
+  },
+  headerContactButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   content: {
     width: '100%',
@@ -839,6 +1002,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.one,
   },
+  binaryRow: {
+    flexDirection: 'row',
+    gap: 0,
+  },
+  binaryOption: {
+    flex: 1,
+    minHeight: 44,
+    borderWidth: 1,
+    borderRadius: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   statusCard: {
     gap: Spacing.two,
     padding: Spacing.three,
@@ -881,6 +1056,11 @@ const styles = StyleSheet.create({
     gap: Spacing.one,
     paddingHorizontal: Spacing.two,
     paddingVertical: Spacing.one,
+  },
+  favouriteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   form: {
     gap: Spacing.two,

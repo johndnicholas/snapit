@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AccountButton } from '@/components/account-button';
@@ -12,7 +12,9 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { deleteAccount } from '@/lib/account';
 import { useSession } from '@/lib/auth-context';
+import { getUserProfile, updatePostcodeFirst } from '@/lib/profile';
 import { supabase } from '@/lib/supabase';
+import { logUserAction } from '@/lib/user-logs';
 
 export default function ProfileScreen() {
   const theme = useTheme();
@@ -20,11 +22,36 @@ export default function ProfileScreen() {
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [isDeleteModalVisible, setIsDeleteModalVisible] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [postcodeFirst, setPostcodeFirst] = useState('');
+  const [isSavingPostcode, setIsSavingPostcode] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!session?.user.id) return;
+    // Load the optional profile preference when the account panel opens.
+    getUserProfile(session.user.id)
+      .then((profile) => setPostcodeFirst(profile?.postcodeFirst ?? ''))
+      .catch((profileError) => setError(profileError instanceof Error ? profileError.message : String(profileError)));
+  }, [session?.user.id]);
+
+  const savePostcode = async () => {
+    if (!session?.user.id) return;
+    setIsSavingPostcode(true);
+    setError(null);
+    try {
+      await updatePostcodeFirst(session.user.id, postcodeFirst);
+      setPostcodeFirst((value) => value.trim().toUpperCase());
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : String(saveError));
+    } finally {
+      setIsSavingPostcode(false);
+    }
+  };
 
   const handleSignOut = async () => {
     setIsSigningOut(true);
     setError(null);
+    await logUserAction(1).catch((loggingError) => console.warn('Could not record logout', loggingError));
     const { error: signOutError } = await supabase.auth.signOut();
     setIsSigningOut(false);
     if (signOutError) {
@@ -74,6 +101,37 @@ export default function ProfileScreen() {
             <ThemedText type="smallBold">{session?.user.email ?? 'Unknown email'}</ThemedText>
           </ThemedView>
 
+          <ThemedView type="backgroundElement" style={styles.card}>
+            <ThemedText type="small" themeColor="textSecondary">
+              Postcode (first half)
+            </ThemedText>
+            <TextInput
+              value={postcodeFirst}
+              onChangeText={(value) => setPostcodeFirst(value.toUpperCase().slice(0, 4))}
+              placeholder="e.g. SW1A"
+              placeholderTextColor={theme.textSecondary}
+              maxLength={4}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              style={[styles.postcodeInput, { color: theme.text, borderColor: theme.backgroundSelected }]}
+            />
+            <Pressable
+              onPress={() => void savePostcode()}
+              disabled={isSavingPostcode}
+              style={({ pressed }) => [
+                styles.saveProfileButton,
+                { backgroundColor: theme.highlight, opacity: isSavingPostcode ? 0.4 : pressed ? 0.7 : 1 },
+              ]}>
+              {isSavingPostcode ? (
+                <ActivityIndicator color={theme.onPrimaryIcon} />
+              ) : (
+                <ThemedText type="smallBold" style={{ color: theme.onPrimaryIcon }}>
+                  Save postcode
+                </ThemedText>
+              )}
+            </Pressable>
+          </ThemedView>
+
           {error && (
             <ThemedText type="small" style={[styles.error, { color: theme.danger }]}>
               {error}
@@ -102,10 +160,10 @@ export default function ProfileScreen() {
             onPress={() => router.push('/terms')}
             accessibilityRole="button"
             style={({ pressed }) => [
-              styles.termsButton,
-              { backgroundColor: theme.highlight, opacity: pressed ? 0.7 : 1 },
+              styles.closeAccountButton,
+              { borderColor: theme.danger, opacity: pressed ? 0.7 : 1 },
             ]}>
-            <ThemedText type="smallBold" style={{ color: theme.onPrimaryIcon }}>
+            <ThemedText type="smallBold" style={{ color: theme.danger }}>
               Terms and Conditions
             </ThemedText>
           </Pressable>
@@ -201,6 +259,20 @@ const styles = StyleSheet.create({
   },
   title: { textAlign: 'center' },
   card: { width: '100%', borderRadius: Spacing.four, padding: Spacing.four, gap: Spacing.one },
+  postcodeInput: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two + Spacing.one,
+    fontSize: 16,
+  },
+  saveProfileButton: {
+    marginTop: 10,
+    minHeight: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   logoutButton: {
     width: '100%',
     height: 52,

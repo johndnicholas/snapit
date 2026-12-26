@@ -8,6 +8,7 @@ export const SHARE_LINK_DAYS = 7;
 
 /** A link to the snap's photo that anyone can open until it expires. */
 async function photoLink(snap: Snap): Promise<string | null> {
+  if (!snap.storagePath) return null;
   const { data, error } = await supabase.storage
     .from(SNAPS_BUCKET)
     .createSignedUrl(snap.storagePath, SHARE_LINK_DAYS * 24 * 60 * 60);

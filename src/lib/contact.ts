@@ -7,12 +7,20 @@ function normalisePhone(raw: string): string {
   return plus + withoutTrunk.replace(/\D/g, '');
 }
 
-/** The number in a form the phone dialler accepts, or null if it doesn't look like a number. */
-export function dialableNumber(raw: string | null | undefined): string | null {
-  if (!raw) return null;
-  const number = normalisePhone(raw);
+const PHONE_PATTERN = /^\+?[0-9\s().-]+$/;
+
+/** A trimmed telephone number containing 6–15 digits, or null if invalid. */
+export function validPhone(raw: string | null | undefined): string | null {
+  const value = raw?.trim();
+  if (!value || !PHONE_PATTERN.test(value)) return null;
+  const number = normalisePhone(value);
   const digits = number.replace('+', '');
   return digits.length >= 6 && digits.length <= 15 ? number : null;
+}
+
+/** The number in a form the phone dialler accepts, or null if it doesn't look like a number. */
+export function dialableNumber(raw: string | null | undefined): string | null {
+  return validPhone(raw);
 }
 
 /**

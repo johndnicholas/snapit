@@ -67,15 +67,16 @@ Last updated: 5 December 2026.
 
 - **R11.** Shown after a successful login or sign-up.
 - **R12.** Header shows "Snaps", "Signed in as <email>" and a **Sign out** link. Signing out returns the user to the login screen.
-- **R13.** Shows the user's own snaps as a 3-column photo grid, newest first, with pull-to-refresh. With no snaps, shows a "No snaps yet" placeholder.
+- **R13.** Shows the user's own snaps as a 3-column photo grid, newest first, with pull-to-refresh. With no snaps, shows a "No snaps yet" placeholder. In the snaps list, the first section is **Recently added** with the latest three snaps, followed by **Contacts** containing the remaining snaps.
 - **R13a.** **Take photo** (iOS/Android only) opens the camera and creates one snap; **Choose photos** opens the photo library and supports selecting up to 5 images in one batch. Each selected image is uploaded independently, appears in the grid when its upload succeeds, is added to the selected album when possible, and is queued for company-detail extraction. A failed upload or album link does not cancel the other photos, and a summary reports any photos that could not be added.
+- **R13a1.** **Add manually** is available from the add-snap action. It opens a new snap form without an image; saving company details or feedback creates a snap with a null `storage_path`.
 - **R13aa.** Duplicate photo uploads are detected by the MD5 of the exact uploaded bytes. If the signed-in user already has a snap with that hash, the newly uploaded duplicate object is removed, no second database row is created, and the existing snap ID continues through album assignment and company-detail extraction.
 - **R13ab.** Company metadata is maintained in a shared master list separate from user-owned images. When a user selects a photo, the image is temporarily uploaded and Claude extracts the company title, phone number and email before the `public.snaps` row is created. A server-side preflight checks other users' snaps and company records using title + phone or title + email; matching images still create a private user snap but reuse the shared company master. Different users' image files are never merged.
 - **R13b.** Press and hold a snap to delete it, after a confirmation. Deleting removes both the file and its database row.
 - **R13c.** After upload, each tile shows "Reading…" while its details are being read, then the company name (or "Couldn't read" if reading failed).
   - If the Edge Function can't be called at all (e.g. not deployed), the app records the failure on the snap itself, so it never shows "Reading…" indefinitely.
   - A snap still "processing" after 2 minutes is treated as stuck and shown as not read, with the option to read it again.
-  - The sort filter offers **Date newest first** by default, **Date oldest first**, **Title A–Z** and **Title Z–A**. Date sorting compares the snap upload timestamp; title sorting uses the displayed company title.
+  - The sort filter offers **Title A–Z** by default, **Title Z–A**, **Date newest first** and **Date oldest first**. Date sorting compares the snap upload timestamp; title sorting uses the displayed company title.
 - **R13d.** Tap a snap to open its detail screen.
 - **R13p.** **Favourite star:** every snap has a ☆/★ toggle — top-right of each grid tile, a column in the list and favourites tables, and in the snap detail screen's header. Tapping it updates straight away and is saved in the background; if saving fails the star reverts and an error is shown.
 - **R13k.** An **album bar** above the view switch: **All snaps**, one chip per album (name and snap count), and **Manage albums** (or **+ New album** when there are none). Choosing an album shows only its snaps in grid, list and map, with the album's description underneath. Photos added while an album is selected go straight into it. `/snaps?album=<id>` opens the page filtered to that album.
@@ -89,8 +90,9 @@ Last updated: 5 December 2026.
 
 ### Snap detail (`src/app/snap/[id].tsx`)
 
-- **R13e.** Shows the photo, the upload date/time, and editable fields: company name, type, website, phone number, email, description and notes.
+- **R13e.** Shows the photo, the upload date/time, and editable fields: company name, type, website, phone number, email, description, notes, I've used them (Yes/No), Would you use them again? (No/Unsure/Yes), and How did I find them? (Recommendation, Personal network, Snapped, Found online, Advert or Other).
   - **Type** opens a searchable picker of trades grouped by category. Search matches names, categories and keywords (e.g. "boiler" finds Heating Engineer). Users can also enter a custom type ("Use '…'") or clear it; custom values are labelled as not in the list. **Save** is enabled only when something has changed.
+  - **Phone number** accepts mobile and landline formats, including country codes, spaces, parentheses and hyphens. **Email** must use a valid email format before the form can be saved.
 - **R13f.** An **Open website** link appears once a website is saved. (Calling moved to the contact buttons, R13q.)
 - **R13l.** **Albums** card: shows the albums this snap is in, with **Add to album** / **Change**. This opens a checklist of all the user's albums (tick any number) with **+ New album**; a newly created album is ticked automatically. Changes are saved when the user taps **Done**.
 - **R13q.** Next to **Share**, contact buttons appear only when the saved details support them:
@@ -127,11 +129,11 @@ Last updated: 5 December 2026.
   - *Alternative considered:* try to log in first, then offer "Create account" on "Invalid login credentials". This needs no database function, but the button can only change after a password is entered. Not chosen.
 - **R17.** Every user has a unique ID and a profile row in the database:
   - The ID is the UUID Supabase Auth assigns at sign-up (`auth.users.id`).
-  - `public.profiles` (`id`, `email`, `created_at`, `updated_at`) has one row per user, with `id` referencing `auth.users(id)` (deleted when the user is deleted).
+  - `public.profiles` (`id`, `email`, `postcode_first`, `created_at`, `updated_at`) has one row per user, with `id` referencing `auth.users(id)` (deleted when the user is deleted). `postcode_first` is optional and stores up to the first four characters of the user's postcode.
   - A database trigger creates the profile automatically on sign-up and keeps `email` in sync if it changes. Existing users are backfilled.
-  - Row-level security: users can only read and update their own profile.
+  - Row-level security: users can only read and update their own profile. The account page lets users edit the optional four-character `postcode_first` value.
   - Other app data (e.g. snaps) should reference `public.profiles(id)`.
-  - Migration: `supabase/migrations/20261128212500_profiles.sql`. **Must be run in the Supabase SQL Editor.**
+  - Migration: `infrastructure/supabase/migrations/20261128212500_profiles.sql`; the postcode field is added by `infrastructure/supabase/migrations/20261224190000_snap_usage_and_recommendation.sql`. **Both must be run in the Supabase SQL Editor.**
   - *Decision:* reuse Supabase's auth ID rather than generating a separate one, so the ID is the same everywhere (sessions, row-level security, foreign keys).
 - **R18.** Email delivery:
   - Supabase's built-in email service only sends to members of the Supabase organisation and is heavily rate-limited, so confirmation emails to other addresses (e.g. Hotmail) aren't delivered.
@@ -150,7 +152,7 @@ Last updated: 5 December 2026.
   - When no matching row exists, the uploaded object and its `image_md5` are inserted as a new snap.
   - Each snap may link to one shared company master through `snap_company_links`; this link does not grant other users access to the snap's private Storage object, notes, albums, favourites or location.
   - New uploads use a temporary Storage object for preflight extraction and matching. If the preflight function is unavailable, the image is still persisted and the existing background extraction retry path is used.
-  - Migration: `supabase/migrations/20261128213000_snaps_storage.sql` creates the bucket/table; `supabase/migrations/20261128234000_snap_image_md5.sql` adds the hash column; `supabase/migrations/20261128234500_snap_image_md5_lookup.sql` indexes user-scoped hash lookups; `supabase/migrations/20261205090000_company_master.sql` adds shared company metadata and membership; `supabase/migrations/20261205100000_company_match_preflight.sql` adds title/phone/email preflight matching. **All must be run in the Supabase SQL Editor.**
+  - Migration: `infrastructure/supabase/migrations/20261128213000_snaps_storage.sql` creates the bucket/table; `infrastructure/supabase/migrations/20261128234000_snap_image_md5.sql` adds the hash column; `infrastructure/supabase/migrations/20261128234500_snap_image_md5_lookup.sql` indexes user-scoped hash lookups; `infrastructure/supabase/migrations/20261205090000_company_master.sql` adds shared company metadata and membership; `infrastructure/supabase/migrations/20261205100000_company_match_preflight.sql` adds title/phone/email preflight matching; `infrastructure/supabase/migrations/20261224190000_snap_usage_and_recommendation.sql` adds snap feedback fields and `profiles.postcode_first`. **All must be run in the Supabase SQL Editor.**
   - *Decision:* use Supabase Storage for now instead of the AWS S3 test bucket. It already works with Supabase sign-in and access rules, so no AWS keys, IAM user, CORS rule or Edge Function are needed.
   - *Possible later move to S3:* keep the AWS keys server-side in a Supabase Edge Function that issues short-lived pre-signed upload/download URLs; the app uploads directly to S3 and stores the object key in `snaps`. AWS keys must never be put in `EXPO_PUBLIC_` variables.
 
@@ -169,14 +171,17 @@ Last updated: 5 December 2026.
   | 7 | Description | `description` | text | Empty until filled in. |
   | 8 | Free-form notes | `notes` | text | Written by the user. |
   | 9 | Favourite | `is_favourite` | boolean | Default false. Toggled with the star (R13p). |
+  | 9a | I've used them | `personally_used` | boolean | Default false. Edited with a Yes/No toggle. |
+  | 9b | Would use again | `would_use_again` | smallint | Optional enum: `0` No, `2` Unsure, `3` Yes. |
+  | 9c | Recommendation source | `recommendation_source` | smallint | Optional enum: `0` Recommendation, `1` Personal network, `2` Snapped, `3` Found online, `4` Advert, `5` Other. |
   | 10 | Image MD5 | `image_md5` | text | Lowercase 32-character MD5 of the exact bytes stored in Supabase Storage; immutable after upload and null for legacy snaps. |
 
-  - Also stored: `storage_path` (where the image is in Storage), `image_md5` (the exact uploaded-byte hash) and `updated_at` (set automatically on every edit). `image_md5` is a lookup value, not a globally unique key; duplicate detection is scoped to the signed-in user's rows.
+  - Also stored: `storage_path` (where the image is in Storage, or null for manual snaps), `image_md5` (the exact uploaded-byte hash) and `updated_at` (set automatically on every edit). `image_md5` is a lookup value, not a globally unique key; duplicate detection is scoped to the signed-in user's rows.
   - Shared company metadata is stored in `public.companies`, with `public.company_identifiers`, `public.snap_company_links` and `public.company_members` controlling matching, links and metadata access. These tables never replace the user-owned image row.
   - Location (R22): `latitude`, `longitude`, `location_source`.
   - Fields 4–7 (including type, 4a) are **read from the image by Claude** after upload (see R21). They start empty and can be corrected by the user.
   - *Decision:* type normally comes from a fixed list of UK trades (R23) so values are consistent and can be filtered; the column stays free text so users can enter a custom type and older snaps keep their values.
-  - Users can edit only fields 4–8 (and 4a) on their own snaps; `id`, `user_id`, `uploaded_at`, `storage_path` and `image_md5` can't be changed from the app.
+  - Users can edit fields 4–8 (and 4a), personally_used, would_use_again and recommendation_source on their own snaps; `id`, `user_id`, `uploaded_at`, `storage_path` and `image_md5` can't be changed from the app.
   - App helper: `updateSnapDetails()` in `src/lib/snaps.ts`.
   - Table permissions are granted explicitly to signed-in users (`table_grants` migration), because not every Supabase project grants them automatically. Signed-out users have no table access.
 
@@ -212,11 +217,37 @@ Last updated: 5 December 2026.
   - A snap can be in **any number of albums**, and an album can hold any number of snaps: join table `public.album_snaps` (`album_id`, `snap_id`, `added_at`), primary key on both IDs.
   - Deleting an album removes its links but keeps the snaps; deleting a snap removes it from all albums.
   - Row-level security: users only see and change their own albums, and can only link their own snaps to their own albums. Signed-in users can update only `name` and `description`.
-  - Albums default to **Date newest first** and support **Date oldest first**, **Title A–Z** and **Title Z–A** sorting. Date sorting uses `created_at`.
+  - Albums default to **Title A–Z** and support **Title Z–A**, **Date newest first** and **Date oldest first** sorting. Date sorting uses `created_at`.
 
-## Open items
+### Server-side audit logging
 
-- [ ] Run the migrations in Supabase, in order: `email_exists`, `profiles`, `snaps_storage`, `table_grants`, `snap_extraction`, `snap_location`, `snap_company_type`, `albums`, `snap_favourite`, `snap_company_email`, `snap_image_md5`, `snap_image_md5_lookup`, `company_master`, `company_match_preflight`, `account_deletion`.
+- **R25.** User actions are recorded in `public.user_logs` with `id`, `created_at`, `user_id`, numeric `action` and a human-readable `message`. All logs associated with a user are deleted when that account is closed.
+- Actions are logged server-side:
+  - `0` `USER_LOGIN`: `Login (<user id>)`
+  - `1` `USER_LOGOUT`: `Logout (<user id>)`
+  - `2` `SNAP_CREATED`: `Snap created (<user id>, <snap id>)`
+  - `3` `SNAP_UPDATED`: `Snap updated (<user id>, <snap id>)`
+  - `4` `SNAP_DELETED`: `Snap deleted (<user id>, <snap id>)`
+  - `5` `ALBUM_CREATED`: `Album created (<user id>, <album id>)`
+  - `6` `ALBUM_UPDATED`: `Album updated (<user id>, <album id>)`
+  - `7` `ALBUM_DELETED`: `Album deleted (<user id>, <album id>)`
+  - `8` `ACCOUNT_CLOSED`: `Account closed (<user id>)`
+  - `9` `OTHER`: `Other (<user id>)`, optionally with a length-limited detail.
+- Snap and album records are logged by database triggers. Login, logout and other client events use the restricted `public.log_user_action` RPC. Account closure is logged by the protected account-deletion Edge Function before the Auth user is removed.
+- The log table is not readable or writable by the client. Account closure deletes every log for the user, including the `ACCOUNT_CLOSED` record, before the Auth user is removed.
+- The client endpoint is Supabase's authenticated PostgREST RPC endpoint:
+  - `POST /rest/v1/rpc/log_user_action`
+  - JSON body: `{ "p_action": 0, "p_detail": null }`
+  - The request uses the user's Supabase access token. The `SECURITY DEFINER` function obtains the actor ID from `auth.uid()` and formats the message; the client cannot supply a user ID or log snap/album action codes.
+  - Client helper: `src/lib/user-logs.ts` (`logUserAction`). The app calls it after a successful login and before logout.
+- Snap and album CRUD events do not use a client endpoint. The database triggers `snaps_user_log` and `albums_user_log` write them inside the database transaction.
+- Account closure is logged inside `infrastructure/supabase/functions/delete-account/index.ts`, called through:
+  - `POST /functions/v1/delete-account`
+  - The request must include the signed-in user's `Authorization: Bearer <access token>` header.
+  - The Edge Function writes `ACCOUNT_CLOSED`, deletes all `user_logs` rows for the user, then deletes the Auth user.
+
+
+- [ ] Run the migrations in Supabase, in order: `email_exists`, `profiles`, `snaps_storage`, `table_grants`, `snap_extraction`, `snap_location`, `snap_company_type`, `albums`, `snap_favourite`, `snap_company_email`, `snap_image_md5`, `snap_image_md5_lookup`, `company_master`, `company_match_preflight`, `account_deletion`, `snap_usage_and_recommendation`, `user_logs`, `manual_snaps`.
 - [ ] Backfill existing snaps into the company master after reviewing ambiguous name/phone/email matches.
 - [x] Implement the shared company master, normalized matching, company search, metadata sharing, and extraction linking.
 - [x] Implement post-upload `image_md5` lookup so duplicate uploads reuse the existing snap row and delete the temporary duplicate object.

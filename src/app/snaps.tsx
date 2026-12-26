@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
@@ -140,7 +140,6 @@ function SnapRow({
   const phone = snap.companyPhone?.trim() || company?.phone?.trim();
   const companyName = displayCompanyName(snap, company);
   const companyType = snap.companyType || company?.companyType;
-  const area = snap.location ? 'Located' : 'Area not set';
 
   const row = (
     <Pressable
@@ -149,18 +148,15 @@ function SnapRow({
       delayLongPress={400}
       accessibilityRole="button"
       accessibilityLabel={`Open ${companyName}`}
-      style={[styles.snapRow, { backgroundColor: theme.background }]}>
-      <TradeImage trade={companyType} size={56} style={styles.avatar} />
+      style={[styles.snapRow, { backgroundColor: theme.backgroundElement }]}>
+      <TradeImage trade={companyType} size={42} style={styles.snapAvatar} />
 
-      <ThemedView style={styles.snapDetails}>
-        <ThemedText type="smallBold" numberOfLines={1}>
+      <ThemedView style={[styles.snapDetails, { backgroundColor: 'transparent' }]}>
+        <ThemedText type="smallBold" numberOfLines={1} style={{ color: theme.highlight }}>
           {companyName}
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-          {[companyType || 'Trade not set', area].join(' · ')}
-        </ThemedText>
-        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-          {phone || 'No phone number'}
+          {companyType || 'Trade not set'}
         </ThemedText>
       </ThemedView>
 
@@ -239,7 +235,7 @@ export default function SnapsScreen() {
   const theme = useTheme();
   const { session } = useSession();
   const userId = session?.user.id;
-  const { album: albumParam, view: viewParam } = useLocalSearchParams<{ album?: string; view?: string }>();
+  const { album: albumParam, view: viewParam, add: addParam } = useLocalSearchParams<{ album?: string; view?: string; add?: string }>();
 
   const [snaps, setSnaps] = useState<Snap[]>([]);
   const [linkedCompanies, setLinkedCompanies] = useState<Map<string, Company>>(new Map());
@@ -249,7 +245,7 @@ export default function SnapsScreen() {
   const [albumCompanies, setAlbumCompanies] = useState<Company[]>([]);
   const [query, setQuery] = useState('');
   const [tradeFilter, setTradeFilter] = useState<string | null>(null);
-  const [sortOrder, setSortOrder] = useState<SortOrder>('date-desc');
+  const [sortOrder, setSortOrder] = useState<SortOrder>('title-asc');
   const [filterMenu, setFilterMenu] = useState<FilterMenu>(null);
   const [activeTab, setActiveTab] = useState<DirectoryTab>(() =>
     viewParam === 'favourites' ? 'favourites' : viewParam === 'map' ? 'map' : 'directory'
@@ -257,6 +253,7 @@ export default function SnapsScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const addParamHandled = useRef(false);
 
   useEffect(() => {
     if (albumParam) {
@@ -357,6 +354,20 @@ export default function SnapsScreen() {
   }, [activeTab, albumSnapIds, linkedCompanies, query, snaps, sortOrder, tradeFilter]);
 
   const sections = useMemo<SnapSection[]>(() => {
+    if (activeTab === 'directory') {
+      if (!filteredSnaps.length) return [];
+
+      const recent = [...filteredSnaps]
+        .sort((first, second) => new Date(second.uploadedAt).getTime() - new Date(first.uploadedAt).getTime())
+        .slice(0, 3);
+      const recentIds = new Set(recent.map((snap) => snap.id));
+      const contacts = filteredSnaps.filter((snap) => !recentIds.has(snap.id));
+      return [
+        { title: 'Recently added', data: recent },
+        ...(contacts.length ? [{ title: 'Contacts', data: contacts }] : []),
+      ];
+    }
+
     if (sortOrder === 'date-desc' || sortOrder === 'date-asc') {
       return filteredSnaps.length ? [{ title: '', data: filteredSnaps }] : [];
     }
@@ -376,7 +387,7 @@ export default function SnapsScreen() {
         return sortOrder === 'title-asc' ? comparison : -comparison;
       })
       .map(([title, data]) => ({ title, data }));
-  }, [filteredSnaps, linkedCompanies, sortOrder]);
+  }, [activeTab, filteredSnaps, linkedCompanies, sortOrder]);
 
   useFocusEffect(
     useCallback(() => {
@@ -526,9 +537,19 @@ export default function SnapsScreen() {
     Alert.alert('Add snap', 'Take a new photo or choose an existing one.', [
       { text: 'Take photo', onPress: () => void addSnap('camera') },
       { text: 'Choose from library', onPress: () => void addSnap('library') },
+      { text: 'Add manually', onPress: () => router.push('/snap/new') },
       { text: 'Cancel', style: 'cancel' },
     ]);
   };
+
+  useEffect(() => {
+    if (addParam !== '1' || isLoading || addParamHandled.current) return;
+    addParamHandled.current = true;
+    const timer = setTimeout(openAddMenu, 0);
+    return () => clearTimeout(timer);
+    // openAddMenu intentionally uses the current screen's upload handler.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addParam, isLoading]);
 
   const emptyState = (
     <ThemedView style={[styles.emptyState, activeTab === 'favourites' && styles.favouritesEmptyState]}>
@@ -747,7 +768,7 @@ export default function SnapsScreen() {
         <ThemedView style={styles.bottomBar}>
           <BottomTab
             iconSource={require('@/assets/images/tabIcons/list.png')}
-            label="Snaps"
+            label="Contacts"
             selected={activeTab === 'directory'}
             onPress={() => setActiveTab('directory')}
           />
@@ -757,16 +778,27 @@ export default function SnapsScreen() {
             selected={activeTab === 'favourites'}
             onPress={() => setActiveTab('favourites')}
           />
-          <Pressable
+          <BottomTab
+            iconSource={require('@/assets/images/tabIcons/albums.png')}
+            label="Albums"
+            selected={false}
             onPress={() => router.push('/albums' as Href)}
+          />
+          <Pressable
+            onPress={openAddMenu}
+            disabled={isUploading}
             accessibilityRole="button"
-            accessibilityLabel="Albums"
-            style={({ pressed }) => [styles.bottomTab, { opacity: pressed ? 0.65 : 1 }]}>
+            accessibilityLabel="Take snap"
+            style={({ pressed }) => [
+              styles.bottomTab,
+              { opacity: isUploading ? 0.45 : pressed ? 0.7 : 1 },
+            ]}>
             <Image
-              source={require('@/assets/images/tabIcons/albums.png')}
+              source={require('@/assets/images/tabIcons/camera.png')}
               contentFit="contain"
-              style={styles.bottomTabImage}
+              style={[styles.scanIconImage, { tintColor: theme.highlight }]}
             />
+            <ThemedText type="small" style={[styles.footerTabLabel, { color: theme.textSecondary }]}>Add Snap</ThemedText>
           </Pressable>
         </ThemedView>
       </SafeAreaView>
@@ -817,6 +849,9 @@ function BottomTab({
           {icon}
         </ThemedText>
       )}
+      <ThemedText type="small" style={[styles.footerTabLabel, { color: selected ? theme.text : theme.textSecondary }]}>
+        {label}
+      </ThemedText>
     </Pressable>
   );
 }
@@ -973,13 +1008,19 @@ const styles = StyleSheet.create({
   },
   snapRow: {
     width: '100%',
-    minHeight: 76,
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-    paddingVertical: Spacing.one + 2,
+    paddingVertical: 0,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: '#E8E0DB',
+  },
+  snapAvatar: {
+    marginLeft: 6,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
   },
   avatar: {
     width: 56,
@@ -997,7 +1038,7 @@ const styles = StyleSheet.create({
   swipeDeleteAction: {
     width: 56,
     marginLeft: 12,
-    minHeight: 76,
+    minHeight: 56,
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.one,
@@ -1066,6 +1107,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 0,
   },
+  footerTabLabel: {
+    marginTop: 2,
+    textAlign: 'center',
+  },
   bottomTabIcon: {
     fontSize: 29,
     lineHeight: 31,
@@ -1073,14 +1118,6 @@ const styles = StyleSheet.create({
   bottomTabImage: {
     width: 29,
     height: 29,
-  },
-  scanButton: {
-    flex: 1.35,
-    height: 60,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 0,
   },
   scanIconImage: {
     width: 29,

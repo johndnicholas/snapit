@@ -77,6 +77,7 @@ function RootNavigator() {
         />
         <Stack.Screen name="terms" options={{ headerShown: false }} />
         <Stack.Screen name="snaps" />
+        <Stack.Screen name="snap/new" options={{ headerShown: false }} />
         <Stack.Screen
           name="snap/[id]"
           options={{ headerShown: false }}

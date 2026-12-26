@@ -87,7 +87,8 @@ npx supabase functions deploy delete-account --project-ref YOUR_PROJECT_REF
 
 The function uses Supabase’s server-side `SUPABASE_SERVICE_ROLE_KEY`, which remains inside the Edge Function environment and is never included in the mobile app.
 
-## Release plan
+The server-side audit logging schema, action codes and endpoint details are documented in [`documentation/LOGGING.md`](documentation/LOGGING.md).
+
 
 ### v1 — Core private snaps
 

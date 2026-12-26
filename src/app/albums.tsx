@@ -75,7 +75,7 @@ export default function AlbumsScreen() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Album | null>(null);
   const [query, setQuery] = useState('');
-  const [sortOrder, setSortOrder] = useState<AlbumSortOrder>('date-desc');
+  const [sortOrder, setSortOrder] = useState<AlbumSortOrder>('title-asc');
   const [sortMenuOpen, setSortMenuOpen] = useState(false);
 
   const load = useCallback(async () => {

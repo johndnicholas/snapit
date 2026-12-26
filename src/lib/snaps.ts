@@ -11,6 +11,8 @@ const SIGNED_URL_TTL_SECONDS = 60 * 60;
 export type SnapLocation = { latitude: number; longitude: number; source: 'photo' | 'device' };
 
 export type ExtractionStatus = 'pending' | 'processing' | 'done' | 'failed';
+export type WouldUseAgain = 0 | 2 | 3;
+export type RecommendationSource = 0 | 1 | 2 | 3 | 4 | 5;
 
 export type Snap = {
   id: string;
@@ -23,7 +25,7 @@ export type Snap = {
   companyEmail: string | null;
   description: string | null;
   notes: string | null;
-  storagePath: string;
+  storagePath: string | null;
   /** MD5 of the exact bytes stored in Supabase Storage. */
   imageMd5: string | null;
   /** Progress of reading the company details from the image with Claude. */
@@ -31,6 +33,9 @@ export type Snap = {
   extractionError: string | null;
   updatedAt: string;
   isFavourite: boolean;
+  personallyUsed: boolean;
+  wouldUseAgain: WouldUseAgain | null;
+  recommendationSource: RecommendationSource | null;
   /** Where the photo was taken, if known. */
   location: SnapLocation | null;
   /** Temporary URL for displaying the image. */
@@ -48,6 +53,9 @@ export type SnapDetails = Partial<
     | 'companyEmail'
     | 'description'
     | 'notes'
+    | 'personallyUsed'
+    | 'wouldUseAgain'
+    | 'recommendationSource'
   >
 >;
 
@@ -62,19 +70,22 @@ type SnapRow = {
   company_email: string | null;
   description: string | null;
   notes: string | null;
-  storage_path: string;
+  storage_path: string | null;
   image_md5: string | null;
   extraction_status: ExtractionStatus;
   extraction_error: string | null;
   updated_at: string;
   is_favourite: boolean;
+  personally_used: boolean;
+  would_use_again: WouldUseAgain | null;
+  recommendation_source: RecommendationSource | null;
   latitude: number | null;
   longitude: number | null;
   location_source: 'photo' | 'device' | null;
 };
 
 const SNAP_COLUMNS =
-  'id, user_id, uploaded_at, company_name, company_type, company_website, company_phone, company_email, description, notes, storage_path, image_md5, extraction_status, extraction_error, updated_at, is_favourite, latitude, longitude, location_source';
+  'id, user_id, uploaded_at, company_name, company_type, company_website, company_phone, company_email, description, notes, storage_path, image_md5, extraction_status, extraction_error, updated_at, is_favourite, personally_used, would_use_again, recommendation_source, latitude, longitude, location_source';
 
 const EXTENSIONS: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -120,16 +131,16 @@ export async function listSnaps(): Promise<Snap[]> {
   if (error) throw error;
   if (!data.length) return [];
 
-  const { data: signed, error: signError } = await supabase.storage
-    .from(SNAPS_BUCKET)
-    .createSignedUrls(
-      data.map((row) => row.storage_path),
-      SIGNED_URL_TTL_SECONDS
-    );
-  if (signError) throw signError;
+  const storagePaths = data.flatMap((row) => (row.storage_path ? [row.storage_path] : []));
+  const signed = storagePaths.length
+    ? await supabase.storage
+        .from(SNAPS_BUCKET)
+        .createSignedUrls(storagePaths, SIGNED_URL_TTL_SECONDS)
+    : { data: [], error: null };
+  if (signed.error) throw signed.error;
 
-  const urlByPath = new Map(signed.map((s) => [s.path, s.signedUrl]));
-  return data.map((row) => toSnap(row, urlByPath.get(row.storage_path) ?? null));
+  const urlByPath = new Map(signed.data.map((s) => [s.path, s.signedUrl]));
+  return data.map((row) => toSnap(row, row.storage_path ? urlByPath.get(row.storage_path) ?? null : null));
 }
 
 function toSnap(row: SnapRow, url: string | null): Snap {
@@ -150,6 +161,9 @@ function toSnap(row: SnapRow, url: string | null): Snap {
     extractionError: row.extraction_error,
     updatedAt: row.updated_at,
     isFavourite: row.is_favourite,
+    personallyUsed: row.personally_used,
+    wouldUseAgain: row.would_use_again,
+    recommendationSource: row.recommendation_source,
     location:
       row.latitude != null && row.longitude != null && row.location_source
         ? { latitude: row.latitude, longitude: row.longitude, source: row.location_source }
@@ -169,10 +183,10 @@ export async function getSnap(snapId: string): Promise<Snap | null> {
   if (error) throw error;
   if (!data) return null;
 
-  const { data: signed } = await supabase.storage
-    .from(SNAPS_BUCKET)
-    .createSignedUrl(data.storage_path, SIGNED_URL_TTL_SECONDS);
-  return toSnap(data, signed?.signedUrl ?? null);
+  const signed = data.storage_path
+    ? await supabase.storage.from(SNAPS_BUCKET).createSignedUrl(data.storage_path, SIGNED_URL_TTL_SECONDS)
+    : { data: null, error: null };
+  return toSnap(data, signed.data?.signedUrl ?? null);
 }
 
 /** A read normally takes seconds; after this long a "processing" snap is treated as stuck. */
@@ -351,9 +365,34 @@ export async function uploadSnap(
   }
 }
 
+/** Creates a snap record without an image for manual entry. */
+export async function createManualSnap(details: SnapDetails): Promise<string> {
+  const companyName = details.companyName?.trim();
+  if (!companyName) throw new Error('Company name is required.');
+
+  const { data, error } = await supabase
+    .from('snaps')
+    .insert({
+      company_name: companyName,
+      company_type: details.companyType?.trim() || 'Other',
+      company_website: details.companyWebsite ?? null,
+      company_phone: details.companyPhone ?? null,
+      company_email: details.companyEmail ?? null,
+      description: details.description ?? null,
+      notes: details.notes ?? null,
+      personally_used: details.personallyUsed ?? false,
+      would_use_again: details.wouldUseAgain ?? null,
+      recommendation_source: details.recommendationSource ?? null,
+    })
+    .select('id')
+    .single<{ id: string }>();
+  if (error) throw error;
+  return data.id;
+}
+
 /** Updates a snap's details. Only the fields provided are changed. */
 export async function updateSnapDetails(snapId: string, details: SnapDetails) {
-  const columns: Record<string, string | null> = {};
+  const columns: Record<string, string | number | boolean | null> = {};
   if (details.companyName !== undefined) columns.company_name = details.companyName;
   if (details.companyType !== undefined) columns.company_type = details.companyType;
   if (details.companyWebsite !== undefined) columns.company_website = details.companyWebsite;
@@ -361,6 +400,9 @@ export async function updateSnapDetails(snapId: string, details: SnapDetails) {
   if (details.companyEmail !== undefined) columns.company_email = details.companyEmail;
   if (details.description !== undefined) columns.description = details.description;
   if (details.notes !== undefined) columns.notes = details.notes;
+  if (details.personallyUsed !== undefined) columns.personally_used = details.personallyUsed;
+  if (details.wouldUseAgain !== undefined) columns.would_use_again = details.wouldUseAgain;
+  if (details.recommendationSource !== undefined) columns.recommendation_source = details.recommendationSource;
   if (!Object.keys(columns).length) return;
 
   const { error } = await supabase.from('snaps').update(columns).eq('id', snapId);
@@ -378,10 +420,12 @@ export async function setFavourite(snapId: string, isFavourite: boolean) {
 
 /** Deletes a snap's file and its row. */
 export async function deleteSnap(snap: Pick<Snap, 'id' | 'storagePath'>) {
-  const { error: removeError } = await supabase.storage
-    .from(SNAPS_BUCKET)
-    .remove([snap.storagePath]);
-  if (removeError) throw removeError;
+  if (snap.storagePath) {
+    const { error: removeError } = await supabase.storage
+      .from(SNAPS_BUCKET)
+      .remove([snap.storagePath]);
+    if (removeError) throw removeError;
+  }
 
   const { error } = await supabase.from('snaps').delete().eq('id', snap.id);
   if (error) throw error;
