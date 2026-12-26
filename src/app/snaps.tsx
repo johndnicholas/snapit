@@ -362,9 +362,26 @@ export default function SnapsScreen() {
         .slice(0, 3);
       const recentIds = new Set(recent.map((snap) => snap.id));
       const contacts = filteredSnaps.filter((snap) => !recentIds.has(snap.id));
+      if (!contacts.length) return [{ title: 'Recently added', data: recent }];
+
+      const contactsByLetter = new Map<string, Snap[]>();
+      for (const snap of contacts) {
+        const letter = sectionTitle(snap, linkedCompanies.get(snap.id));
+        const group = contactsByLetter.get(letter) ?? [];
+        group.push(snap);
+        contactsByLetter.set(letter, group);
+      }
+
       return [
         { title: 'Recently added', data: recent },
-        ...(contacts.length ? [{ title: 'Contacts', data: contacts }] : []),
+        { title: 'Contacts', data: [] },
+        ...[...contactsByLetter.entries()]
+          .sort(([first], [second]) => {
+            if (first === '#') return 1;
+            if (second === '#') return -1;
+            return first.localeCompare(second);
+          })
+          .map(([title, data]) => ({ title, data })),
       ];
     }
 
