@@ -129,11 +129,11 @@ Last updated: 5 December 2026.
   - *Alternative considered:* try to log in first, then offer "Create account" on "Invalid login credentials". This needs no database function, but the button can only change after a password is entered. Not chosen.
 - **R17.** Every user has a unique ID and a profile row in the database:
   - The ID is the UUID Supabase Auth assigns at sign-up (`auth.users.id`).
-  - `public.profiles` (`id`, `email`, `postcode_first`, `created_at`, `updated_at`) has one row per user, with `id` referencing `auth.users(id)` (deleted when the user is deleted). `postcode_first` is optional and stores up to the first four characters of the user's postcode.
+  - `public.profiles` (`id`, `email`, `nickname`, `postcode_first`, `created_at`, `updated_at`) has one row per user, with `id` referencing `auth.users(id)` (deleted when the user is deleted). `nickname` is optional; `postcode_first` is optional and stores up to the first four characters of the user's postcode.
   - A database trigger creates the profile automatically on sign-up and keeps `email` in sync if it changes. Existing users are backfilled.
-  - Row-level security: users can only read and update their own profile. The account page lets users edit the optional four-character `postcode_first` value.
+  - Row-level security: users can only read and update their own profile. The account page lets users edit the optional nickname and four-character `postcode_first` value.
   - Other app data (e.g. snaps) should reference `public.profiles(id)`.
-  - Migration: `infrastructure/supabase/migrations/20261128212500_profiles.sql`; the postcode field is added by `infrastructure/supabase/migrations/20261224190000_snap_usage_and_recommendation.sql`. **Both must be run in the Supabase SQL Editor.**
+  - Migration: `infrastructure/supabase/migrations/20261128212500_profiles.sql`; `postcode_first` is added by `infrastructure/supabase/migrations/20261224190000_snap_usage_and_recommendation.sql`, and `nickname` is added by `infrastructure/supabase/migrations/20261224220000_profile_nickname.sql`. **All must be run in the Supabase SQL Editor.**
   - *Decision:* reuse Supabase's auth ID rather than generating a separate one, so the ID is the same everywhere (sessions, row-level security, foreign keys).
 - **R18.** Email delivery:
   - Supabase's built-in email service only sends to members of the Supabase organisation and is heavily rate-limited, so confirmation emails to other addresses (e.g. Hotmail) aren't delivered.
@@ -247,7 +247,7 @@ Last updated: 5 December 2026.
   - The Edge Function writes `ACCOUNT_CLOSED`, deletes all `user_logs` rows for the user, then deletes the Auth user.
 
 
-- [ ] Run the migrations in Supabase, in order: `email_exists`, `profiles`, `snaps_storage`, `table_grants`, `snap_extraction`, `snap_location`, `snap_company_type`, `albums`, `snap_favourite`, `snap_company_email`, `snap_image_md5`, `snap_image_md5_lookup`, `company_master`, `company_match_preflight`, `account_deletion`, `snap_usage_and_recommendation`, `user_logs`, `manual_snaps`.
+- [ ] Run the migrations in Supabase, in order: `email_exists`, `profiles`, `snaps_storage`, `table_grants`, `snap_extraction`, `snap_location`, `snap_company_type`, `albums`, `snap_favourite`, `snap_company_email`, `snap_image_md5`, `snap_image_md5_lookup`, `company_master`, `company_match_preflight`, `account_deletion`, `snap_usage_and_recommendation`, `user_logs`, `manual_snaps`, `profile_nickname`.
 - [ ] Backfill existing snaps into the company master after reviewing ambiguous name/phone/email matches.
 - [x] Implement the shared company master, normalized matching, company search, metadata sharing, and extraction linking.
 - [x] Implement post-upload `image_md5` lookup so duplicate uploads reuse the existing snap row and delete the temporary duplicate object.

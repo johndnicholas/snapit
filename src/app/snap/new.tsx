@@ -121,7 +121,7 @@ export default function NewManualSnapScreen() {
     setError(null);
     try {
       const value = (text: string) => text.trim() || null;
-      const id = await createManualSnap({
+      await createManualSnap({
         companyName: value(form.companyName),
         companyType: value(form.companyType) ?? 'Other',
         companyWebsite: value(form.companyWebsite),
@@ -133,7 +133,7 @@ export default function NewManualSnapScreen() {
         wouldUseAgain: form.wouldUseAgain,
         recommendationSource: form.recommendationSource,
       });
-      router.replace(`/snap/${id}`);
+      router.replace('/snaps');
     } catch (saveError) {
       setError(errorMessage(saveError));
       setIsSaving(false);
@@ -197,18 +197,20 @@ export default function NewManualSnapScreen() {
             </ThemedView>
 
             <ThemedText type="smallBold">Would you use them again?</ThemedText>
-            <ThemedView style={styles.binaryRow}>
-              {WOULD_USE_AGAIN_OPTIONS.map((option) => (
+            <ThemedView style={[styles.binaryRow, styles.segmentedContainer, { borderColor: theme.backgroundSelected }]}>
+              {WOULD_USE_AGAIN_OPTIONS.map((option, index) => (
                 <Pressable
                   key={option.value}
                   onPress={() => setForm((current) => ({ ...current, wouldUseAgain: option.value }))}
                   style={({ pressed }) => [
                     styles.binaryOption,
-                    {
-                      backgroundColor: form.wouldUseAgain === option.value ? theme.highlight : theme.background,
-                      borderColor: theme.backgroundSelected,
-                      opacity: pressed ? 0.7 : 1,
+                    styles.wouldUseOption,
+                    styles.segmentedOption,
+                    index < WOULD_USE_AGAIN_OPTIONS.length - 1 && {
+                      borderRightWidth: 1,
+                      borderRightColor: theme.backgroundSelected,
                     },
+                    { backgroundColor: form.wouldUseAgain === option.value ? theme.highlight : theme.background, opacity: pressed ? 0.7 : 1 },
                   ]}>
                   <ThemedText type="smallBold" style={{ color: form.wouldUseAgain === option.value ? theme.onPrimaryIcon : theme.text }}>
                     {option.label}
@@ -289,6 +291,30 @@ const styles = StyleSheet.create({
     borderRadius: 0,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  segmentedContainer: {
+    borderWidth: 1,
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  segmentedOption: {
+    borderWidth: 0,
+    borderRadius: 0,
+  },
+  wouldUseOption: {
+    minHeight: 36,
+    paddingVertical: 0,
+  },
+  segmentedJoin: {
+    marginLeft: -1,
+  },
+  segmentedFirst: {
+    borderTopLeftRadius: 12,
+    borderBottomLeftRadius: 12,
+  },
+  segmentedLast: {
+    borderTopRightRadius: 12,
+    borderBottomRightRadius: 12,
   },
   saveButton: {
     minHeight: 48,

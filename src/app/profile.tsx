@@ -12,7 +12,7 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { deleteAccount } from '@/lib/account';
 import { useSession } from '@/lib/auth-context';
-import { getUserProfile, updatePostcodeFirst } from '@/lib/profile';
+import { getUserProfile, updateProfile } from '@/lib/profile';
 import { supabase } from '@/lib/supabase';
 import { logUserAction } from '@/lib/user-logs';
 
@@ -23,6 +23,7 @@ export default function ProfileScreen() {
   const [isDeleteModalVisible, setIsDeleteModalVisible] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [postcodeFirst, setPostcodeFirst] = useState('');
+  const [nickname, setNickname] = useState('');
   const [isSavingPostcode, setIsSavingPostcode] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,7 +31,10 @@ export default function ProfileScreen() {
     if (!session?.user.id) return;
     // Load the optional profile preference when the account panel opens.
     getUserProfile(session.user.id)
-      .then((profile) => setPostcodeFirst(profile?.postcodeFirst ?? ''))
+      .then((profile) => {
+        setNickname(profile?.nickname ?? '');
+        setPostcodeFirst(profile?.postcodeFirst ?? '');
+      })
       .catch((profileError) => setError(profileError instanceof Error ? profileError.message : String(profileError)));
   }, [session?.user.id]);
 
@@ -39,7 +43,8 @@ export default function ProfileScreen() {
     setIsSavingPostcode(true);
     setError(null);
     try {
-      await updatePostcodeFirst(session.user.id, postcodeFirst);
+      await updateProfile(session.user.id, { nickname, postcodeFirst });
+      setNickname((value) => value.trim());
       setPostcodeFirst((value) => value.trim().toUpperCase());
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : String(saveError));
@@ -95,13 +100,50 @@ export default function ProfileScreen() {
           </ThemedText>
 
           <ThemedView type="backgroundElement" style={styles.card}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Signed in as
-            </ThemedText>
-            <ThemedText type="smallBold">{session?.user.email ?? 'Unknown email'}</ThemedText>
+            <ThemedView style={styles.usernameRow}>
+              <ThemedView style={styles.usernameDetails}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Signed in as
+                </ThemedText>
+                <ThemedText type="smallBold" numberOfLines={1}>
+                  {session?.user.email ?? 'Unknown email'}
+                </ThemedText>
+              </ThemedView>
+              <Pressable
+                onPress={handleSignOut}
+                disabled={isSigningOut || isDeleting}
+                accessibilityRole="button"
+                accessibilityLabel="Log out"
+                style={({ pressed }) => [
+                  styles.logoutButton,
+                  { backgroundColor: theme.highlight, opacity: isSigningOut || isDeleting ? 0.4 : pressed ? 0.7 : 1 },
+                ]}>
+                {isSigningOut ? (
+                  <ActivityIndicator size="small" color={theme.onPrimaryIcon} />
+                ) : (
+                  <SymbolView
+                    name={{ ios: 'rectangle.portrait.and.arrow.right', android: 'logout', web: 'logout' }}
+                    size={18}
+                    tintColor={theme.onPrimaryIcon}
+                  />
+                )}
+              </Pressable>
+            </ThemedView>
           </ThemedView>
 
           <ThemedView type="backgroundElement" style={styles.card}>
+            <ThemedText type="small" themeColor="textSecondary">
+              Nickname
+            </ThemedText>
+            <TextInput
+              value={nickname}
+              onChangeText={setNickname}
+              placeholder="What should we call you?"
+              placeholderTextColor={theme.textSecondary}
+              maxLength={100}
+              autoCapitalize="words"
+              style={[styles.postcodeInput, { color: theme.text, backgroundColor: '#FFFFFF', borderColor: theme.backgroundSelected }]}
+            />
             <ThemedText type="small" themeColor="textSecondary">
               Postcode (first half)
             </ThemedText>
@@ -113,7 +155,7 @@ export default function ProfileScreen() {
               maxLength={4}
               autoCapitalize="characters"
               autoCorrect={false}
-              style={[styles.postcodeInput, { color: theme.text, borderColor: theme.backgroundSelected }]}
+              style={[styles.postcodeInput, { color: theme.text, backgroundColor: '#FFFFFF', borderColor: theme.backgroundSelected }]}
             />
             <Pressable
               onPress={() => void savePostcode()}
@@ -126,7 +168,7 @@ export default function ProfileScreen() {
                 <ActivityIndicator color={theme.onPrimaryIcon} />
               ) : (
                 <ThemedText type="smallBold" style={{ color: theme.onPrimaryIcon }}>
-                  Save postcode
+                  Save details
                 </ThemedText>
               )}
             </Pressable>
@@ -137,24 +179,6 @@ export default function ProfileScreen() {
               {error}
             </ThemedText>
           )}
-
-          <Pressable
-            onPress={handleSignOut}
-            disabled={isSigningOut || isDeleting}
-            accessibilityRole="button"
-            accessibilityLabel="Log out"
-            style={({ pressed }) => [
-              styles.logoutButton,
-              { backgroundColor: theme.highlight, opacity: isSigningOut || isDeleting ? 0.4 : pressed ? 0.7 : 1 },
-            ]}>
-            {isSigningOut ? (
-              <ActivityIndicator color={theme.onPrimaryIcon} />
-            ) : (
-              <ThemedText type="smallBold" style={[styles.logoutText, { color: theme.onPrimaryIcon }]}>
-                Log out
-              </ThemedText>
-            )}
-          </Pressable>
 
           <Pressable
             onPress={() => router.push('/terms')}
@@ -263,8 +287,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two + Spacing.one,
-    fontSize: 16,
+    paddingVertical: Spacing.two,
+    fontSize: 15,
   },
   saveProfileButton: {
     marginTop: 10,
@@ -273,10 +297,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  usernameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+    backgroundColor: 'transparent',
+  },
+  usernameDetails: {
+    flex: 1,
+    gap: Spacing.one,
+    backgroundColor: 'transparent',
+  },
   logoutButton: {
-    width: '100%',
-    height: 52,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },

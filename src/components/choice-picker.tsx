@@ -100,7 +100,7 @@ function OptionRow({ label, selected, onPress }: { label: string; selected: bool
 
 const styles = StyleSheet.create({
   field: {
-    minHeight: 48,
+    minHeight: 40,
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: Spacing.three,
@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  fieldText: { fontSize: 16 },
+  fieldText: { fontSize: 15 },
   modal: { flex: 1, alignItems: 'center' },
   modalInner: { flex: 1, width: '100%', maxWidth: MaxContentWidth, paddingHorizontal: Spacing.four },
   header: {

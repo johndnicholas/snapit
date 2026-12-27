@@ -184,12 +184,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two + Spacing.one,
+    paddingVertical: Spacing.two,
     marginBottom: Spacing.one,
   },
   fieldText: {
     flex: 1,
-    fontSize: 16,
+    fontSize: 15,
     fontFamily: FontFamily.regular,
   },
   modal: {
@@ -214,8 +214,8 @@ const styles = StyleSheet.create({
   search: {
     borderRadius: 12,
     paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two + Spacing.one,
-    fontSize: 16,
+    paddingVertical: Spacing.two,
+    fontSize: 15,
     fontFamily: FontFamily.regular,
   },
   sectionHeader: {

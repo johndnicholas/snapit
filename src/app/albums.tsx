@@ -5,10 +5,10 @@ import { useCallback, useMemo, useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
-    FlatList,
     Platform,
     Pressable,
     RefreshControl,
+    SectionList,
     StyleSheet,
     TextInput
 } from 'react-native';
@@ -28,6 +28,7 @@ import { deleteAlbum, listAlbumCompanies, listAlbums, type Album } from '@/lib/a
 import type { Company } from '@/lib/companies';
 
 type AlbumSortOrder = 'date-desc' | 'date-asc' | 'title-asc' | 'title-desc';
+type AlbumSection = { title: string; data: Album[] };
 
 const ALBUM_SORT_OPTIONS: { value: AlbumSortOrder; label: string }[] = [
   { value: 'title-asc', label: 'Title A–Z' },
@@ -125,6 +126,30 @@ export default function AlbumsScreen() {
       });
   }, [albums, query, sortOrder]);
 
+  const albumSections = useMemo<AlbumSection[]>(() => {
+    if (sortOrder === 'date-desc' || sortOrder === 'date-asc') {
+      return visibleAlbums.length ? [{ title: '', data: visibleAlbums }] : [];
+    }
+
+    const groups = new Map<string, Album[]>();
+    for (const album of visibleAlbums) {
+      const first = album.name.trim().charAt(0).toUpperCase();
+      const title = /^[A-Z]$/.test(first) ? first : '#';
+      const group = groups.get(title) ?? [];
+      group.push(album);
+      groups.set(title, group);
+    }
+
+    return [...groups.entries()]
+      .sort(([first], [second]) => {
+        if (first === '#') return 1;
+        if (second === '#') return -1;
+        const comparison = first.localeCompare(second);
+        return sortOrder === 'title-desc' ? -comparison : comparison;
+      })
+      .map(([title, data]) => ({ title, data }));
+  }, [sortOrder, visibleAlbums]);
+
   const openForm = (album: Album | null) => {
     if (album) {
       router.push(`/album/${album.id}` as Href);
@@ -203,8 +228,8 @@ export default function AlbumsScreen() {
           <ActivityIndicator color={theme.textSecondary} />
         </ThemedView>
       ) : (
-        <FlatList
-          data={visibleAlbums}
+        <SectionList
+          sections={albumSections}
           keyExtractor={(a) => a.id}
           style={styles.listView}
           // iOS 26 headers are see-through and the list starts at the top of the screen;
@@ -311,7 +336,14 @@ export default function AlbumsScreen() {
               </Pressable>
             </ThemedView>
           }
-          renderItem={({ item }) => {
+          renderSectionHeader={({ section }) =>
+            section.title ? (
+              <ThemedView type="backgroundElement" style={styles.sectionHeader}>
+                <ThemedText type="smallBold">{section.title}</ThemedText>
+              </ThemedView>
+            ) : null
+          }
+          renderItem={({ item, index, section }) => {
             const row = (
               <Pressable
                 onPress={() => openForm(item)}
@@ -321,18 +353,26 @@ export default function AlbumsScreen() {
                 accessibilityLabel={`Edit album ${item.name}`}
                 style={[
                   styles.row,
-                  { borderColor: theme.backgroundSelected, backgroundColor: theme.background },
+                  {
+                    borderColor: theme.highlight,
+                    backgroundColor: '#FFFFFF',
+                    borderBottomWidth: index < section.data.length - 1 ? StyleSheet.hairlineWidth : 0,
+                  },
                 ]}>
                 <ThemedView style={styles.rowMain}>
-                  <ThemedText type="smallBold">{item.name}</ThemedText>
+                  <ThemedView style={styles.albumTitleRow}>
+                    <ThemedText type="smallBold" numberOfLines={1} style={styles.albumTitle}>
+                      {item.name}
+                    </ThemedText>
+                    <ThemedText type="small" style={{ color: theme.highlight }}>
+                      {item.snapCount} {item.snapCount === 1 ? 'snap' : 'snaps'}
+                    </ThemedText>
+                  </ThemedView>
                   {!!item.description && (
                     <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
                       {item.description}
                     </ThemedText>
                   )}
-                  <ThemedText type="small" style={{ color: theme.highlight }}>
-                    {item.snapCount} {item.snapCount === 1 ? 'snap' : 'snaps'}
-                  </ThemedText>
                   {!!companiesByAlbum.get(item.id)?.length && (
                     <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
                       {companiesByAlbum.get(item.id)!.map((company) => company.displayName).join(' · ')}
@@ -477,6 +517,14 @@ const styles = StyleSheet.create({
   },
   centerFill: { flexGrow: 1, justifyContent: 'center' },
   centered: { textAlign: 'center' },
+  sectionHeader: {
+    height: 27,
+    borderRadius: 5,
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.two,
+    marginTop: Spacing.two,
+    marginBottom: Spacing.one,
+  },
   empty: {
     alignSelf: 'stretch',
     alignItems: 'center',
@@ -509,6 +557,14 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.three,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  albumTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+    backgroundColor: 'transparent',
+  },
+  albumTitle: { flex: 1, minWidth: 0 },
   rowMain: { flex: 1, gap: Spacing.half },
   swipeDeleteAction: {
     width: 56,

@@ -4,15 +4,15 @@ import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-ro
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-    ActivityIndicator,
-    Alert,
-    Linking,
-    Platform,
-    Pressable,
-    RefreshControl,
-    SectionList,
-    StyleSheet,
-    TextInput
+  ActivityIndicator,
+  Alert,
+  Linking,
+  Platform,
+  Pressable,
+  RefreshControl,
+  SectionList,
+  StyleSheet,
+  TextInput
 } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -31,16 +31,17 @@ import { useSession } from '@/lib/auth-context';
 import { listMySnapCompanies, type Company } from '@/lib/companies';
 import { locationFromExif } from '@/lib/photo-location';
 import {
-    deleteSnap,
-    extractSnapDetails,
-    isExtractionRunning,
-    listSnaps,
-    setFavourite,
-    uploadSnap,
-    type Snap,
+  deleteSnap,
+  extractSnapDetails,
+  isExtractionRunning,
+  listSnaps,
+  setFavourite,
+  uploadSnap,
+  type Snap,
 } from '@/lib/snaps';
 
 const MAX_BATCH_SIZE = 5;
+const NEW_SNAP_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 type DirectoryTab = 'directory' | 'favourites' | 'map';
 type FilterMenu = 'trade' | 'album' | 'sort' | null;
@@ -121,6 +122,11 @@ function displayCompanyName(snap: Snap, company?: Company) {
   return isExtractionRunning(snap) ? 'Reading…' : 'Unknown company';
 }
 
+function isNewSnap(snap: Pick<Snap, 'uploadedAt'>) {
+  const age = Date.now() - new Date(snap.uploadedAt).getTime();
+  return age >= 0 && age < NEW_SNAP_WINDOW_MS;
+}
+
 function SnapRow({
   snap,
   company,
@@ -128,6 +134,7 @@ function SnapRow({
   onToggleFavourite,
   onCall,
   onDelete,
+  showBottomBorder,
 }: {
   snap: Snap;
   company?: Company;
@@ -135,6 +142,7 @@ function SnapRow({
   onToggleFavourite: () => void;
   onCall: () => void;
   onDelete: () => void;
+  showBottomBorder: boolean;
 }) {
   const theme = useTheme();
   const phone = snap.companyPhone?.trim() || company?.phone?.trim();
@@ -148,17 +156,34 @@ function SnapRow({
       delayLongPress={400}
       accessibilityRole="button"
       accessibilityLabel={`Open ${companyName}`}
-      style={[styles.snapRow, { backgroundColor: theme.backgroundElement }]}>
+      style={[
+        styles.snapRow,
+        {
+          backgroundColor: '#FFFFFF',
+          borderBottomColor: theme.highlight,
+          borderBottomWidth: showBottomBorder ? StyleSheet.hairlineWidth : 0,
+        },
+      ]}>
       <TradeImage trade={companyType} size={42} style={styles.snapAvatar} />
 
       <ThemedView style={[styles.snapDetails, { backgroundColor: 'transparent' }]}>
-        <ThemedText type="smallBold" numberOfLines={1} style={{ color: theme.highlight }}>
-          {companyName}
-        </ThemedText>
+        <ThemedView style={styles.titleRow}>
+          <ThemedText type="smallBold" numberOfLines={1} style={[styles.titleText, { color: theme.highlight }]}>
+            {companyName}
+          </ThemedText>
+        </ThemedView>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
           {companyType || 'Trade not set'}
         </ThemedText>
       </ThemedView>
+
+      {isNewSnap(snap) && (
+        <ThemedView style={[styles.newPill, { backgroundColor: theme.accentSoft }]}>
+          <ThemedText type="smallBold" style={{ color: theme.highlight }}>
+            new
+          </ThemedText>
+        </ThemedView>
+      )}
 
       <FavouriteStar
         isFavourite={snap.isFavourite}
@@ -354,13 +379,20 @@ export default function SnapsScreen() {
   }, [activeTab, albumSnapIds, linkedCompanies, query, snaps, sortOrder, tradeFilter]);
 
   const sections = useMemo<SnapSection[]>(() => {
+    if (sortOrder === 'date-desc' || sortOrder === 'date-asc') {
+      return filteredSnaps.length ? [{ title: '', data: filteredSnaps }] : [];
+    }
+
     if (activeTab === 'directory') {
       if (!filteredSnaps.length) return [];
 
-      const recent = [...filteredSnaps]
-        .sort((first, second) => new Date(second.uploadedAt).getTime() - new Date(first.uploadedAt).getTime())
-        .slice(0, 3);
-      const recentIds = new Set(recent.map((snap) => snap.id));
+      const recentIds = new Set(
+        [...filteredSnaps]
+          .sort((first, second) => new Date(second.uploadedAt).getTime() - new Date(first.uploadedAt).getTime())
+          .slice(0, 3)
+          .map((snap) => snap.id)
+      );
+      const recent = filteredSnaps.filter((snap) => recentIds.has(snap.id));
       const contacts = filteredSnaps.filter((snap) => !recentIds.has(snap.id));
       if (!contacts.length) return [{ title: 'Recently added', data: recent }];
 
@@ -379,14 +411,11 @@ export default function SnapsScreen() {
           .sort(([first], [second]) => {
             if (first === '#') return 1;
             if (second === '#') return -1;
-            return first.localeCompare(second);
+            const comparison = first.localeCompare(second);
+            return sortOrder === 'title-desc' ? -comparison : comparison;
           })
           .map(([title, data]) => ({ title, data })),
       ];
-    }
-
-    if (sortOrder === 'date-desc' || sortOrder === 'date-asc') {
-      return filteredSnaps.length ? [{ title: '', data: filteredSnaps }] : [];
     }
 
     const grouped = new Map<string, Snap[]>();
@@ -769,7 +798,7 @@ export default function SnapsScreen() {
                 </ThemedView>
               ) : null
             }
-            renderItem={({ item }) => (
+            renderItem={({ item, index, section }) => (
               <SnapRow
                 snap={item}
                 company={linkedCompanies.get(item.id)}
@@ -777,6 +806,7 @@ export default function SnapsScreen() {
                 onToggleFavourite={() => void toggleFavourite(item)}
                 onCall={() => void handleCall(item)}
                 onDelete={() => void handleDelete(item)}
+                showBottomBorder={index < section.data.length - 1}
               />
             )}
           />
@@ -1044,6 +1074,20 @@ const styles = StyleSheet.create({
     height: 56,
     borderRadius: 28,
   },
+  titleText: { flex: 1, minWidth: 0 },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    minWidth: 0,
+    backgroundColor: 'transparent',
+  },
+  newPill: {
+    alignSelf: 'center',
+    borderRadius: 999,
+    paddingHorizontal: Spacing.one,
+    paddingVertical: 1,
+  },
   snapDetails: {
     flex: 1,
     minWidth: 0,
@@ -1054,7 +1098,6 @@ const styles = StyleSheet.create({
   },
   swipeDeleteAction: {
     width: 56,
-    marginLeft: 12,
     minHeight: 56,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1062,6 +1105,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#B3261E',
   },
   callButton: {
+    marginRight: 5,
     width: 42,
     height: 42,
     borderRadius: 21,

@@ -11,8 +11,9 @@ import {
     Pressable,
     ScrollView,
     StyleSheet,
+    Switch,
     TextInput,
-    type TextInputProps,
+    type TextInputProps
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -398,38 +399,7 @@ export default function SnapDetailScreen() {
           },
         ]}>
         <SnapitBrand title={snap.companyName ?? 'Snap'} onPress={() => router.replace('/snaps')} />
-        <ThemedView style={styles.headerRight}>
-          <ThemedView style={styles.headerContactRow}>
-            {contactOptions.map((button) => (
-              <Pressable
-                key={button.key}
-                onPress={button.onPress}
-                disabled={!button.available}
-                accessibilityRole="button"
-                accessibilityLabel={button.accessibilityLabel}
-                style={({ pressed }) => [
-                  styles.headerContactButton,
-                  {
-                    backgroundColor: theme.accentSoft,
-                    opacity: !button.available ? 0.35 : pressed ? 0.65 : 1,
-                  },
-                ]}>
-                <SymbolView
-                  name={
-                    button.key === 'email'
-                      ? { ios: 'envelope.fill', android: 'email', web: 'email' }
-                      : button.key === 'text'
-                        ? { ios: 'message.fill', android: 'sms', web: 'sms' }
-                        : { ios: 'phone.fill', android: 'phone', web: 'phone' }
-                  }
-                  size={18}
-                  tintColor={button.available ? theme.highlight : theme.textSecondary}
-                />
-              </Pressable>
-            ))}
-          </ThemedView>
-          <AccountButton />
-        </ThemedView>
+        <AccountButton />
       </ThemedView>
       <KeyboardAvoidingView
         style={styles.flex}
@@ -444,6 +414,12 @@ export default function SnapDetailScreen() {
           keyboardShouldPersistTaps="handled">
           <ThemedView style={styles.content}>
             <ThemedView style={styles.actionRow}>
+              <FavouriteStar
+                isFavourite={snap.isFavourite}
+                onToggle={toggleFavourite}
+                size={20}
+                style={[styles.actionButton, { backgroundColor: theme.accentSoft, borderColor: theme.accentSoft }]}
+              />
               <Pressable
                 onPress={handleShare}
                 disabled={isSharing}
@@ -730,56 +706,37 @@ export default function SnapDetailScreen() {
                 </ThemedText>
               )}
 
-              <ThemedView style={[styles.favouriteRow, { backgroundColor: 'transparent' }]}>
-                <ThemedText type="smallBold">Favourite</ThemedText>
-                <FavouriteStar
-                  isFavourite={snap.isFavourite}
-                  onToggle={toggleFavourite}
-                  size={28}
-                />
-              </ThemedView>
-
               <ThemedText type="smallBold">I&apos;ve used them</ThemedText>
               {isEditing ? (
-                <ThemedView style={styles.binaryRow}>
-                  {[{ value: false, label: 'No' }, { value: true, label: 'Yes' }].map((option) => (
-                    <Pressable
-                      key={option.label}
-                      onPress={() => setForm((current) => ({ ...current, personallyUsed: option.value }))}
-                      style={({ pressed }) => [
-                        styles.binaryOption,
-                        {
-                          backgroundColor: form.personallyUsed === option.value ? theme.highlight : theme.background,
-                          borderColor: theme.backgroundSelected,
-                          opacity: pressed ? 0.7 : 1,
-                        },
-                      ]}>
-                      <ThemedText
-                        type="smallBold"
-                        style={{ color: form.personallyUsed === option.value ? theme.onPrimaryIcon : theme.text }}>
-                        {option.label}
-                      </ThemedText>
-                    </Pressable>
-                  ))}
-                </ThemedView>
+                <Switch
+                  value={form.personallyUsed}
+                  onValueChange={(value) => setForm((current) => ({ ...current, personallyUsed: value }))}
+                  disabled={isBusy}
+                  style={styles.usedSwitch}
+                  trackColor={{ false: theme.backgroundSelected, true: theme.highlight }}
+                  thumbColor={theme.onPrimaryIcon}
+                  ios_backgroundColor={theme.backgroundSelected}
+                />
               ) : (
                 <ThemedText type="small">{form.personallyUsed ? 'Yes' : 'No'}</ThemedText>
               )}
 
               <ThemedText type="smallBold">Would you use them again?</ThemedText>
               {isEditing ? (
-                <ThemedView style={styles.binaryRow}>
-                  {WOULD_USE_AGAIN_OPTIONS.map((option) => (
+                <ThemedView style={[styles.binaryRow, styles.segmentedContainer, { borderColor: theme.backgroundSelected }]}>
+                  {WOULD_USE_AGAIN_OPTIONS.map((option, index) => (
                     <Pressable
                       key={option.value}
                       onPress={() => setForm((current) => ({ ...current, wouldUseAgain: option.value }))}
                       style={({ pressed }) => [
                         styles.binaryOption,
-                        {
-                          backgroundColor: form.wouldUseAgain === option.value ? theme.highlight : theme.background,
-                          borderColor: theme.backgroundSelected,
-                          opacity: pressed ? 0.7 : 1,
+                        styles.wouldUseOption,
+                        styles.segmentedOption,
+                        index < WOULD_USE_AGAIN_OPTIONS.length - 1 && {
+                          borderRightWidth: 1,
+                          borderRightColor: theme.backgroundSelected,
                         },
+                        { backgroundColor: form.wouldUseAgain === option.value ? theme.highlight : theme.background, opacity: pressed ? 0.7 : 1 },
                       ]}>
                       <ThemedText type="smallBold" style={{ color: form.wouldUseAgain === option.value ? theme.onPrimaryIcon : theme.text }}>
                         {option.label}
@@ -922,25 +879,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: Spacing.four,
   },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.one,
-    backgroundColor: 'transparent',
-  },
-  headerContactRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.one,
-    backgroundColor: 'transparent',
-  },
-  headerContactButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   content: {
     width: '100%',
     maxWidth: MaxContentWidth,
@@ -1007,6 +945,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.one,
   },
+  usedSwitch: {
+    transform: [{ scale: 0.8 }],
+  },
   binaryRow: {
     flexDirection: 'row',
     gap: 0,
@@ -1018,6 +959,30 @@ const styles = StyleSheet.create({
     borderRadius: 0,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  segmentedContainer: {
+    borderWidth: 1,
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  segmentedOption: {
+    borderWidth: 0,
+    borderRadius: 0,
+  },
+  wouldUseOption: {
+    minHeight: 36,
+    paddingVertical: 0,
+  },
+  segmentedJoin: {
+    marginLeft: -1,
+  },
+  segmentedFirst: {
+    borderTopLeftRadius: 12,
+    borderBottomLeftRadius: 12,
+  },
+  segmentedLast: {
+    borderTopRightRadius: 12,
+    borderBottomRightRadius: 12,
   },
   statusCard: {
     gap: Spacing.two,
@@ -1062,11 +1027,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.two,
     paddingVertical: Spacing.one,
   },
-  favouriteRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
   form: {
     gap: Spacing.two,
     paddingHorizontal: Spacing.three,
@@ -1077,8 +1037,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two + Spacing.one,
-    fontSize: 16,
+    paddingVertical: Spacing.two,
+    fontSize: 15,
     fontFamily: FontFamily.regular,
     marginBottom: Spacing.one,
   },
